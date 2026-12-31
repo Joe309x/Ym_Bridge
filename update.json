@@ -1,14 +1,14 @@
 {
   "_comment": "Ym_Bridge update manifest, fetched from https://raw.githubusercontent.com/Joe309x/Ym_Bridge/main/update.json . Windows: 'files' lists ONLY changed data/UI files (partial update, SHA-256 verified, .bak rollback); 'exe' is the compressed new exe for Go-code changes. Android: android_apk_url + android_apk_sha256 (whole ~1 MB APK, verified before install). User data lives in %AppData%\\Ym_Bridge and is never touched by updates.",
-  "version": "2.3.1",
-  "notes": "إصدار 2.3.1: ملفات البرنامج (الإعدادات والسجل وكود الربط) بقت في مجلد بيانات المستخدم %AppData%\\Ym_Bridge بدل جنب البرنامج أو على سطح المكتب، والبيانات القديمة بتتنقل تلقائياً أول مرة. التحديث بيطلب موافقتك عند الفتح وبينزّل الجزء المطلوب بس.",
+  "version": "2.3.2",
+  "notes": "إصدار 2.3.2: الإعدادات بقت صفحة كاملة في لير تاني زي Sona في الويندوز والأندرويد — سهم رجوع وأقسام منظمة (اللغة، المظهر، التحديثات، الخلفية) وكل إعداد بأيقونة وقيمة أو مفتاح، وصفحة حول كاملة. الأندرويد بقى فيه مظهر حسب النظام ومفتاح إشعار النقل.",
   "files": [],
   "exe": {
-    "url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.3.1/Ym_Bridge-windows.zip",
-    "sha256": "8d1537b8e871814c8d7fecdeac8b4698688618842752b6e9729909aad91bf2ad",
-    "size": 4296147,
+    "url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.3.2/Ym_Bridge-windows.zip",
+    "sha256": "3386b186c3615be6478d5b5342739d90b7c3a1e0d9cabaec01eac833ecc16459",
+    "size": 4262505,
     "format": "zip"
   },
-  "android_apk_url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.3.1/Ym_Bridge.apk",
-  "android_apk_sha256": "93bdc447aaaf63af16df40c0009031eb8c562e92a1285be2063ec071a7152b96"
+  "android_apk_url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.3.2/Ym_Bridge.apk",
+  "android_apk_sha256": "67de23352cabc1a2afff9429e2887ce3e9e8963b239038d0779732d628b8b2c4"
 }

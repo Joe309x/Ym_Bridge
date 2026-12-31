@@ -63,11 +63,16 @@ func TestStringsTablesComplete(t *testing.T) {
 	for name, s := range map[string]uiStrings{"ar": stringsAR, "en": stringsEN} {
 		fields := []string{
 			s.Title, s.Waiting, s.Connected, s.ScanQR, s.History, s.Preview,
-			s.Copy, s.SendText, s.AttachFiles, s.NavHome, s.NavSettings,
-			s.NavAbout, s.SettingsTitle, s.SecAppearance, s.SecLanguage,
-			s.SecSaveDir, s.SecBackground, s.SecUpdates, s.CloseToTray,
-			s.MinimizeToTray, s.AutoUpdateCheck, s.CheckUpdates,
-			s.UpdateAvailable, s.AboutTitle, s.AboutDesc, s.OpenRepo,
+			s.Copy, s.SendText, s.AttachFiles, s.OpenSettings,
+			s.OpenAbout, s.Back, s.ToggleOn, s.ToggleOff,
+			s.SettingsTitle, s.SecLanguage, s.RowLanguage,
+			s.SecAppearance, s.RowTheme, s.SecSaveDir, s.RowSaveDir,
+			s.SecBackground, s.CloseToTray, s.CloseToTrayDesc,
+			s.MinimizeToTray, s.MinimizeToTrayDesc, s.SecUpdates,
+			s.AutoUpdateCheck, s.AutoUpdateDesc, s.RowCheckUpdate,
+			s.CheckUpdates, s.UpdateAvailable, s.AboutTitle,
+			s.AboutVersion, s.AboutDesc, s.AboutDeveloper,
+			s.AboutLicenseTitle, s.AboutRepo, s.OpenRepo,
 			s.TrayShow, s.TrayExit, s.TransferActiveWarn,
 		}
 		for i, f := range fields {
@@ -76,11 +81,16 @@ func TestStringsTablesComplete(t *testing.T) {
 			}
 		}
 	}
-	if stringsFor("en").NavSettings != "Settings" || stringsFor("ar").NavSettings != "الإعدادات" {
+	if stringsFor("en").OpenSettings != "Settings" || stringsFor("ar").OpenSettings != "الإعدادات" {
 		t.Error("stringsFor picks the wrong table")
 	}
-	if stringsFor("whatever").NavSettings != "الإعدادات" {
+	if stringsFor("whatever").OpenSettings != "الإعدادات" {
 		t.Error("unknown language should fall back to Arabic")
+	}
+	// The back arrow points towards the start side: right in
+	// Arabic RTL, left in English.
+	if stringsFor("ar").Back != "→ رجوع" || stringsFor("en").Back != "← Back" {
+		t.Error("back button arrow does not follow the language direction")
 	}
 }
 

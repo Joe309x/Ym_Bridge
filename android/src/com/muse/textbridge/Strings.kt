@@ -101,7 +101,23 @@ class Strings(
     val aboutDesc: String,
     val developer: String,
     val versionLabel: String,
-    val openRepo: String
+    val openRepo: String,
+    // Settings / About full pages (Sona-style rows)
+    val settingsTitle: String,
+    val back: String,
+    val appLanguage: String,
+    val themeDarkName: String,
+    val themeLightName: String,
+    val themeSystem: String,
+    val autoUpdateDesc: String,
+    val checkUpdatesTitle: String,
+    val currentVersion: (String) -> String,
+    val backgroundSection: String,
+    val transferNotif: String,
+    val transferNotifDesc: String,
+    val aboutApp: (String) -> String,
+    val developerTitle: String,
+    val licenseTitle: String
 )
 
 fun stringsFor(lang: String): Strings = if (lang == "en") EN else AR
@@ -201,7 +217,22 @@ private val AR = Strings(
     aboutDesc = "تبادل نصوص وملفات بأي حجم بين الموبايل واللاب على نفس الشبكة، من غير نت فعلي. مفتوح المصدر برخصة MIT.",
     developer = "المطوّر: Youssef Malak",
     versionLabel = "الإصدار",
-    openRepo = "صفحة المشروع على GitHub"
+    openRepo = "صفحة المشروع على GitHub",
+    settingsTitle = "الإعدادات",
+    back = "رجوع",
+    appLanguage = "لغة البرنامج",
+    themeDarkName = "غامق",
+    themeLightName = "فاتح",
+    themeSystem = "حسب النظام",
+    autoUpdateDesc = "يفحص عن نسخة جديدة كل ما تفتح البرنامج",
+    checkUpdatesTitle = "فحص التحديثات دلوقتي",
+    currentVersion = { v -> "الإصدار الحالي: $v" },
+    backgroundSection = "الخلفية والإشعارات",
+    transferNotif = "إشعار النقل",
+    transferNotifDesc = "إشعار ثابت أثناء نقل الملفات بيخلي النقل يكمل وانت بره البرنامج. لو قفلته، النقل ممكن يقف لو النظام قفل البرنامج في الخلفية",
+    aboutApp = { v -> "Ym_Bridge — الإصدار $v" },
+    developerTitle = "المطوّر",
+    licenseTitle = "الرخصة"
 )
 
 private val EN = Strings(
@@ -299,5 +330,20 @@ private val EN = Strings(
     aboutDesc = "Exchange texts and files of any size between phone and laptop on the same network, with no real internet needed. Open source under the MIT license.",
     developer = "Developer: Youssef Malak",
     versionLabel = "Version",
-    openRepo = "Project page on GitHub"
+    openRepo = "Project page on GitHub",
+    settingsTitle = "Settings",
+    back = "Back",
+    appLanguage = "App language",
+    themeDarkName = "Dark",
+    themeLightName = "Light",
+    themeSystem = "System",
+    autoUpdateDesc = "Checks for a new version every time the app opens",
+    checkUpdatesTitle = "Check for updates now",
+    currentVersion = { v -> "Current version: $v" },
+    backgroundSection = "Background & notifications",
+    transferNotif = "Transfer notification",
+    transferNotifDesc = "A persistent notification while files transfer keeps the transfer going when you leave the app. If you turn it off, a transfer may stop if the system closes the app in the background",
+    aboutApp = { v -> "Ym_Bridge — version $v" },
+    developerTitle = "Developer",
+    licenseTitle = "License"
 )

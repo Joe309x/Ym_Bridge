@@ -3,14 +3,16 @@
 package main
 
 // Native Windows GUI (lxn/walk over Win32): no browser, no console.
-// Arabic right-to-left by default in the approved colours, with
-// in-window Settings and About pages (gui_settings_windows.go,
-// modelled on Sona Windows) reached from a nav row under the header
-// — deliberately no separate settings icon/dialog. The home page is
-// the simple fixed arrangement joe approved: header, QR beside
-// history/preview, one history-button row, composer, progress, save
-// folder. Closing the window quits the whole program (server and
-// tray included) by default; hiding to the system tray on
+// Arabic right-to-left by default in the approved colours. Settings
+// and About are a second layer, Sona-style (gui_settings_windows.go):
+// full pages of their own with a back button and page title, opened
+// from clearly labelled buttons in the home header — no permanent
+// nav bar, no side section, no separate settings icon/dialog. The
+// home page is the simple fixed arrangement joe approved: header, QR
+// beside history/preview, one history-button row, composer,
+// progress, save folder. Closing the window quits the whole
+// program (server and tray included) by default; hiding to the
+// system tray on
 // close/minimise is an opt-in in Settings. The QR code
 // refreshes itself whenever the laptop's network addresses change.
 
@@ -109,50 +111,74 @@ type gui struct {
 	zipResult string // finished-zip line, cleared like transfer-done
 	brushes   []*walk.SolidColorBrush
 
-	// Settings / About pages (gui_settings_windows.go).
-	settings         Settings
-	page             int // 0 home, 1 settings, 2 about
-	updating         bool
-	navComp          *walk.Composite
-	navHome          *walk.PushButton
-	navSettings      *walk.PushButton
-	navAbout         *walk.PushButton
-	homePage         *walk.Composite
-	settingsPage     *walk.Composite
-	settingsScroll   *walk.ScrollView
-	aboutPage        *walk.Composite
-	aboutCard        *walk.Composite
-	sectionComps     []*walk.Composite
-	settingsTitleLbl *walk.Label
-	secAppearanceLbl *walk.Label
-	secLanguageLbl   *walk.Label
-	secSaveDirLbl    *walk.Label
-	secBackgroundLbl *walk.Label
-	secUpdatesLbl    *walk.Label
-	btnThemeLight    *walk.PushButton
-	btnThemeDark     *walk.PushButton
-	btnLangAR        *walk.PushButton
-	btnLangEN        *walk.PushButton
-	settingsSaveLbl  *walk.Label
-	btnChangeSave    *walk.PushButton
-	btnResetSave     *walk.PushButton
-	btnOpenSave2     *walk.PushButton
-	btnCloseTray     *walk.PushButton
-	btnMinTray       *walk.PushButton
-	btnAutoUpdate    *walk.PushButton
-	btnCheckUpdate   *walk.PushButton
-	updateStatusLbl  *walk.Label
-	settingsSavedLbl *walk.Label
-	aboutLogo        *walk.ImageView
-	aboutTitleLbl    *walk.Label
-	aboutVersionLbl  *walk.Label
-	aboutDescLbl     *walk.Label
-	aboutDevLbl      *walk.Label
-	aboutLicenseLbl  *walk.Label
-	aboutRepoLbl     *walk.Label
-	btnOpenRepo      *walk.PushButton
-	btnCheckUpdate2  *walk.PushButton
-	updateStatusLbl2 *walk.Label
+	// Settings / About full pages (gui_settings_windows.go), a
+	// second layer over home: entry buttons live in the home
+	// header, each page has its own back button + title bar.
+	settings          Settings
+	page              int // 0 home, 1 settings, 2 about
+	updating          bool
+	btnOpenSettings   *walk.PushButton
+	btnOpenAbout      *walk.PushButton
+	homePage          *walk.Composite
+	settingsPage      *walk.Composite
+	settingsBarComp   *walk.Composite
+	btnBackSettings   *walk.PushButton
+	settingsScroll    *walk.ScrollView
+	aboutPage         *walk.Composite
+	aboutBarComp      *walk.Composite
+	btnBackAbout      *walk.PushButton
+	aboutCard         *walk.Composite
+	sectionComps      []*walk.Composite
+	iconLbls          []*walk.Label // row icons, coloured per theme
+	iconIdx           int
+	settingsTitleLbl  *walk.Label
+	secLanguageLbl    *walk.Label
+	rowLanguageLbl    *walk.Label
+	langValueLbl      *walk.Label
+	btnLangAR         *walk.PushButton
+	btnLangEN         *walk.PushButton
+	secAppearanceLbl  *walk.Label
+	rowThemeLbl       *walk.Label
+	themeValueLbl     *walk.Label
+	btnThemeLight     *walk.PushButton
+	btnThemeDark      *walk.PushButton
+	secSaveDirLbl     *walk.Label
+	rowSaveDirLbl     *walk.Label
+	settingsSaveLbl   *walk.Label // value: current save-folder path
+	btnChangeSave     *walk.PushButton
+	btnResetSave      *walk.PushButton
+	btnOpenSave2      *walk.PushButton
+	secBackgroundLbl  *walk.Label
+	rowCloseTrayLbl   *walk.Label
+	closeTrayDescLbl  *walk.Label
+	btnCloseTray      *walk.PushButton
+	rowMinTrayLbl     *walk.Label
+	minTrayDescLbl    *walk.Label
+	btnMinTray        *walk.PushButton
+	secUpdatesLbl     *walk.Label
+	rowAutoUpdateLbl  *walk.Label
+	autoUpdateDescLbl *walk.Label
+	btnAutoUpdate     *walk.PushButton
+	rowCheckUpdateLbl *walk.Label
+	btnCheckUpdate    *walk.PushButton
+	updateStatusLbl   *walk.Label // value of the manual-check row
+	settingsSavedLbl  *walk.Label
+	aboutLogo         *walk.ImageView
+	aboutNameLbl      *walk.Label
+	aboutTitleLbl     *walk.Label
+	aboutDescLbl      *walk.Label
+	aboutVersionTitle *walk.Label
+	aboutVersionLbl   *walk.Label // value: version
+	aboutDevTitle     *walk.Label
+	aboutDevLbl       *walk.Label // value: developer name
+	aboutLicenseTitle *walk.Label
+	aboutLicenseLbl   *walk.Label // value: license
+	aboutRepoTitle    *walk.Label
+	aboutRepoLbl      *walk.Label // value: repo URL
+	btnOpenRepo       *walk.PushButton
+	aboutUpdateTitle  *walk.Label
+	btnCheckUpdate2   *walk.PushButton
+	updateStatusLbl2  *walk.Label // value of the about update row
 
 	// System tray: closing the window only hides it here.
 	tray          *walk.NotifyIcon
@@ -190,7 +216,10 @@ func runApp(app *App) {
 		},
 		Layout: VBox{MarginsZero: true, Spacing: 0},
 		Children: []Widget{
-			// Header band
+			// Header band — home layer only: showPage hides it while
+			// Settings/About (full pages with their own back+title
+			// bar) are open. The labelled Settings/About buttons
+			// here are the only entry into that second layer.
 			Composite{
 				AssignTo:   &g.headerComp,
 				Background: SolidColorBrush{Color: pal.header},
@@ -209,18 +238,18 @@ func runApp(app *App) {
 						Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
 						TextColor: pal.headerText,
 					},
-				},
-			},
-			// Nav row: home / settings / about pages inside the window
-			Composite{
-				AssignTo:   &g.navComp,
-				Background: SolidColorBrush{Color: pal.bg},
-				Layout:     HBox{Margins: Margins{Left: 10, Top: 8, Right: 10, Bottom: 0}, Spacing: 6},
-				Children: []Widget{
-					PushButton{AssignTo: &g.navHome, Text: s.NavHome, OnClicked: func() { g.showPage(0) }},
-					PushButton{AssignTo: &g.navSettings, Text: s.NavSettings, OnClicked: func() { g.showPage(1) }},
-					PushButton{AssignTo: &g.navAbout, Text: s.NavAbout, OnClicked: func() { g.showPage(2) }},
-					HSpacer{},
+					PushButton{
+						AssignTo:  &g.btnOpenSettings,
+						Text:      "⚙ " + s.OpenSettings,
+						Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
+						OnClicked: func() { g.showPage(1) },
+					},
+					PushButton{
+						AssignTo:  &g.btnOpenAbout,
+						Text:      "ℹ " + s.OpenAbout,
+						Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
+						OnClicked: func() { g.showPage(2) },
+					},
 				},
 			},
 			Composite{
@@ -493,7 +522,8 @@ func (g *gui) roundAll() {
 	for _, b := range []*walk.PushButton{
 		g.btnCopy, g.btnPin, g.btnOpen, g.btnOpenDir,
 		g.btnDelete, g.btnClear, g.btnSend, g.btnAttach, g.btnFolder,
-		g.btnOpenSave, g.navHome, g.navSettings, g.navAbout,
+		g.btnOpenSave, g.btnOpenSettings, g.btnOpenAbout,
+		g.btnBackSettings, g.btnBackAbout,
 		g.btnThemeLight, g.btnThemeDark, g.btnLangAR, g.btnLangEN,
 		g.btnChangeSave, g.btnResetSave, g.btnOpenSave2,
 		g.btnCloseTray, g.btnMinTray, g.btnAutoUpdate,
@@ -605,10 +635,10 @@ func (g *gui) applyColors() {
 		g.contentComp.SetBackground(bg)
 	}
 	g.headerComp.SetBackground(header)
-	if g.navComp != nil {
-		g.navComp.SetBackground(bg)
-	}
-	for _, c := range []*walk.Composite{g.homePage, g.settingsPage, g.aboutPage} {
+	for _, c := range []*walk.Composite{
+		g.homePage, g.settingsPage, g.aboutPage,
+		g.settingsBarComp, g.aboutBarComp,
+	} {
 		if c != nil {
 			c.SetBackground(bg)
 		}
@@ -624,23 +654,38 @@ func (g *gui) applyColors() {
 	if g.aboutCard != nil {
 		g.aboutCard.SetBackground(surface)
 	}
+	// Page titles + every Sona-style row title in the main text
+	// colour; section headers and row icons in the accent colour;
+	// every row value/description muted.
 	for _, lbl := range []*walk.Label{
-		g.settingsTitleLbl, g.aboutTitleLbl,
+		g.settingsTitleLbl, g.aboutTitleLbl, g.aboutNameLbl,
+		g.rowLanguageLbl, g.rowThemeLbl, g.rowSaveDirLbl,
+		g.rowCloseTrayLbl, g.rowMinTrayLbl,
+		g.rowAutoUpdateLbl, g.rowCheckUpdateLbl,
+		g.aboutVersionTitle, g.aboutDevTitle,
+		g.aboutLicenseTitle, g.aboutRepoTitle, g.aboutUpdateTitle,
 	} {
 		if lbl != nil {
 			lbl.SetTextColor(pal.text)
 		}
 	}
 	for _, lbl := range []*walk.Label{
-		g.secAppearanceLbl, g.secLanguageLbl, g.secSaveDirLbl,
+		g.secLanguageLbl, g.secAppearanceLbl, g.secSaveDirLbl,
 		g.secBackgroundLbl, g.secUpdatesLbl,
 	} {
 		if lbl != nil {
 			lbl.SetTextColor(pal.accent)
 		}
 	}
+	for _, lbl := range g.iconLbls {
+		if lbl != nil {
+			lbl.SetTextColor(pal.accent)
+		}
+	}
 	for _, lbl := range []*walk.Label{
-		g.settingsSaveLbl, g.updateStatusLbl, g.settingsSavedLbl,
+		g.langValueLbl, g.themeValueLbl, g.settingsSaveLbl,
+		g.closeTrayDescLbl, g.minTrayDescLbl, g.autoUpdateDescLbl,
+		g.updateStatusLbl, g.settingsSavedLbl,
 		g.aboutVersionLbl, g.aboutDescLbl, g.aboutDevLbl,
 		g.aboutLicenseLbl, g.aboutRepoLbl, g.updateStatusLbl2,
 	} {

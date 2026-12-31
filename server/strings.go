@@ -54,27 +54,39 @@ type uiStrings struct {
 	TrayRunning     string
 	TrayHint        string
 
-	// Navigation + Settings page + About page + updates.
-	NavHome            string
-	NavSettings        string
-	NavAbout           string
+	// Layered navigation + Settings page + About page + updates.
+	// Settings/About are full pages of their own (Sona-style): the
+	// home page carries the entry buttons, each full page carries a
+	// back button (arrow pointing towards the start side: → in
+	// Arabic RTL, ← in English) and its title.
+	OpenSettings       string // home-page entry button
+	OpenAbout          string // home-page entry button
+	Back               string // back button on Settings/About pages
+	ToggleOn           string // switch state shown on toggle rows
+	ToggleOff          string
 	SettingsTitle      string
-	SecAppearance      string
-	ThemeLight         string
-	ThemeDark          string
 	SecLanguage        string
+	RowLanguage        string
 	LangArabic         string
 	LangEnglish        string
+	SecAppearance      string
+	RowTheme           string
+	ThemeLight         string
+	ThemeDark          string
 	SecSaveDir         string
-	SaveDirCurrent     string // fmt: path
+	RowSaveDir         string
 	ChangeSaveDir      string
 	ResetSaveDir       string
 	PickSaveDirTitle   string
 	SecBackground      string
-	CloseToTray        string
-	MinimizeToTray     string
+	CloseToTray        string // row title
+	CloseToTrayDesc    string // row value/description
+	MinimizeToTray     string // row title
+	MinimizeToTrayDesc string // row value/description
 	SecUpdates         string
-	AutoUpdateCheck    string
+	AutoUpdateCheck    string // row title
+	AutoUpdateDesc     string // row value/description
+	RowCheckUpdate     string
 	CheckUpdates       string
 	UpdateIdle         string // fmt: current version
 	UpdateChecking     string
@@ -86,11 +98,12 @@ type uiStrings struct {
 	UpdateExeRestart   string // fmt: new version
 	UpdateFailed       string // fmt: error
 	AboutTitle         string
-	AboutVersion       string // fmt: version
+	AboutVersion       string // row title; value is the version itself
 	AboutDesc          string
-	AboutDeveloper     string // fmt: name
-	AboutLicense       string // fmt: license
-	AboutRepo          string
+	AboutDeveloper     string // row title; value is the developer name
+	AboutLicense       string // fmt: license (row value)
+	AboutLicenseTitle  string // row title
+	AboutRepo          string // row title; value is the repo URL
 	OpenRepo           string
 	SettingsSaved      string
 	TransferActiveWarn string
@@ -147,26 +160,34 @@ var stringsAR = uiStrings{
 	TrayRunning:     "Ym_Bridge شغال — النقل بيكمل في الخلفية",
 	TrayHint:        "Ym_Bridge لسه شغال في علبة النظام والنقل بيكمل. دوس على الأيقونة عشان تفتحه، أو كليك يمين واختار خروج عشان تقفله خالص.",
 
-	NavHome:            "الرئيسية",
-	NavSettings:        "الإعدادات",
-	NavAbout:           "حول",
+	OpenSettings:       "الإعدادات",
+	OpenAbout:          "حول",
+	Back:               "→ رجوع",
+	ToggleOn:           "مفعّل",
+	ToggleOff:          "مقفول",
 	SettingsTitle:      "الإعدادات",
-	SecAppearance:      "المظهر",
-	ThemeLight:         "فاتح",
-	ThemeDark:          "داكن",
 	SecLanguage:        "اللغة",
+	RowLanguage:        "لغة التطبيق",
 	LangArabic:         "العربية",
 	LangEnglish:        "English",
+	SecAppearance:      "المظهر",
+	RowTheme:           "وضع المظهر",
+	ThemeLight:         "فاتح",
+	ThemeDark:          "داكن",
 	SecSaveDir:         "مجلد الحفظ",
-	SaveDirCurrent:     "الملفات المستلمة بتتحفظ في: %s",
+	RowSaveDir:         "مجلد حفظ الملفات المستلمة",
 	ChangeSaveDir:      "تغيير المجلد…",
 	ResetSaveDir:       "رجوع للافتراضي",
 	PickSaveDirTitle:   "اختار مجلد حفظ الملفات المستلمة",
 	SecBackground:      "التشغيل في الخلفية / علبة النظام",
-	CloseToTray:        "قفل النافذة يخفي البرنامج في علبة النظام (النقل بيكمل)",
-	MinimizeToTray:     "تصغير النافذة يخفيها في علبة النظام بدل شريط المهام",
+	CloseToTray:        "الإخفاء في علبة النظام عند القفل",
+	CloseToTrayDesc:    "النقل بيكمل في الخلفية — ولو مقفول، قفل النافذة بيقفل البرنامج كله.",
+	MinimizeToTray:     "الإخفاء في علبة النظام عند التصغير",
+	MinimizeToTrayDesc: "بدل ما تفضل ظاهرة في شريط المهام.",
 	SecUpdates:         "التحديثات",
-	AutoUpdateCheck:    "فحص التحديثات تلقائياً عند الفتح",
+	AutoUpdateCheck:    "الفحص التلقائي",
+	AutoUpdateDesc:     "عند فتح البرنامج.",
+	RowCheckUpdate:     "فحص يدوي",
 	CheckUpdates:       "فحص التحديثات دلوقتي",
 	UpdateIdle:         "الإصدار الحالي: %s",
 	UpdateChecking:     "بيفحص التحديثات…",
@@ -178,11 +199,12 @@ var stringsAR = uiStrings{
 	UpdateExeRestart:   "اتثبّت إصدار %s ✓\nالبرنامج هيعيد تشغيل نفسه دلوقتي، والنسخة القديمة محفوظة جنبه .bak.",
 	UpdateFailed:       "التحديث فشل واترجع كل حاجة زي ما كانت: %s",
 	AboutTitle:         "حول Ym_Bridge",
-	AboutVersion:       "الإصدار %s",
+	AboutVersion:       "الإصدار",
 	AboutDesc:          "تبادل نصوص وملفات (أي حجم، اتجاهين وقابل للاستئناف) بين الموبايل واللاب على نفس الهوت سبوت أو الواي فاي، من غير نت فعلي — كل التواصل محلي بين الجهازين.",
-	AboutDeveloper:     "المطوّر: %s",
-	AboutLicense:       "الرخصة: %s (مفتوح المصدر)",
-	AboutRepo:          "المشروع على GitHub:",
+	AboutDeveloper:     "المطوّر",
+	AboutLicense:       "%s (مفتوح المصدر)",
+	AboutLicenseTitle:  "الرخصة",
+	AboutRepo:          "المشروع على GitHub",
 	OpenRepo:           "فتح رابط المشروع",
 	SettingsSaved:      "اتحفظ ✓",
 	TransferActiveWarn: "\n\n⚠️ فيه نقل شغال دلوقتي — التحديث هيعيد تشغيل البرنامج والنقل هيقف ويكمل بعدين بالاستئناف.",
@@ -239,26 +261,34 @@ var stringsEN = uiStrings{
 	TrayRunning:     "Ym_Bridge is running — transfers continue in the background",
 	TrayHint:        "Ym_Bridge is still running in the system tray and transfers continue. Click the icon to open it, or right-click and choose Exit to quit fully.",
 
-	NavHome:            "Home",
-	NavSettings:        "Settings",
-	NavAbout:           "About",
+	OpenSettings:       "Settings",
+	OpenAbout:          "About",
+	Back:               "← Back",
+	ToggleOn:           "On",
+	ToggleOff:          "Off",
 	SettingsTitle:      "Settings",
-	SecAppearance:      "Appearance",
-	ThemeLight:         "Light",
-	ThemeDark:          "Dark",
 	SecLanguage:        "Language",
+	RowLanguage:        "App language",
 	LangArabic:         "العربية",
 	LangEnglish:        "English",
+	SecAppearance:      "Appearance",
+	RowTheme:           "Theme mode",
+	ThemeLight:         "Light",
+	ThemeDark:          "Dark",
 	SecSaveDir:         "Save folder",
-	SaveDirCurrent:     "Received files are saved in: %s",
+	RowSaveDir:         "Received files folder",
 	ChangeSaveDir:      "Change folder…",
 	ResetSaveDir:       "Back to default",
 	PickSaveDirTitle:   "Pick the folder for received files",
 	SecBackground:      "Background / system tray",
-	CloseToTray:        "Closing the window hides it in the system tray (transfers continue)",
-	MinimizeToTray:     "Minimising hides it in the system tray instead of the taskbar",
+	CloseToTray:        "Hide in system tray on close",
+	CloseToTrayDesc:    "Transfers continue in the background. When off, closing quits the whole program.",
+	MinimizeToTray:     "Hide in system tray on minimise",
+	MinimizeToTrayDesc: "Instead of staying on the taskbar.",
 	SecUpdates:         "Updates",
-	AutoUpdateCheck:    "Check for updates automatically on startup",
+	AutoUpdateCheck:    "Automatic check",
+	AutoUpdateDesc:     "When the app opens.",
+	RowCheckUpdate:     "Manual check",
 	CheckUpdates:       "Check for updates now",
 	UpdateIdle:         "Current version: %s",
 	UpdateChecking:     "Checking for updates…",
@@ -270,11 +300,12 @@ var stringsEN = uiStrings{
 	UpdateExeRestart:   "Version %s installed ✓\nYm_Bridge will restart itself now; the old version is kept beside it as .bak.",
 	UpdateFailed:       "Update failed and everything was rolled back: %s",
 	AboutTitle:         "About Ym_Bridge",
-	AboutVersion:       "Version %s",
+	AboutVersion:       "Version",
 	AboutDesc:          "Exchange texts and files (any size, both ways, resumable) between phone and laptop on the same hotspot or Wi-Fi, with no real internet — all traffic stays local between the two devices.",
-	AboutDeveloper:     "Developer: %s",
-	AboutLicense:       "License: %s (open source)",
-	AboutRepo:          "Project on GitHub:",
+	AboutDeveloper:     "Developer",
+	AboutLicense:       "%s (open source)",
+	AboutLicenseTitle:  "License",
+	AboutRepo:          "Project on GitHub",
 	OpenRepo:           "Open project page",
 	SettingsSaved:      "Saved ✓",
 	TransferActiveWarn: "\n\n⚠️ A transfer is running — updating restarts the app; the transfer will stop and can resume afterwards.",

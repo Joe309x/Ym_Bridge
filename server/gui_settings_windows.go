@@ -2,13 +2,17 @@
 
 package main
 
-// In-window Settings and About pages, modelled on Sona Windows'
-// settings page: a full page inside the main window with organised
-// sections (appearance, language, save folder, background/tray,
-// updates), reached from a small nav row under the header — NOT a
+// Settings and About as a second layer, modelled on Sona's settings
+// page: each is a full page of its own (the home header and home
+// content are hidden while it is open) with a back button and page
+// title in its top bar, organised sections, and every row in the
+// Sona shape — icon/symbol + title + current value or description,
+// with the control (choice buttons or an on/off switch button) at
+// the row's end. They are opened only from the labelled buttons in
+// the home header: no permanent nav bar, no side section, and no
 // separate settings icon/dialog (joe had that removed because it
-// broke the app). Every control here is wired to real behaviour and
-// applies immediately, then persists to settings.json.
+// broke the app). Every control is wired to real behaviour, applies
+// immediately, and persists to settings.json.
 //
 // Toggle/radio choices are PushButtons with a ✓/○ state glyph rather
 // than native CheckBox/RadioButton controls: lxn/walk cannot set the
@@ -28,28 +32,122 @@ import (
 	. "github.com/lxn/walk/declarative"
 )
 
-func toggleRow(btn **walk.PushButton, onClicked func()) Widget {
-	return PushButton{AssignTo: btn, OnClicked: onClicked}
+// pageBar is the top bar of a full second-layer page: a clear back
+// button (arrow towards the start side, so → in Arabic RTL and ←
+// in English) that returns to the home page, then the page title.
+func (g *gui) pageBar(bar **walk.Composite, back **walk.PushButton,
+	title **walk.Label, titleText string, trailing ...Widget) Widget {
+	s := g.s()
+	children := []Widget{
+		PushButton{
+			AssignTo:  back,
+			Text:      s.Back,
+			Font:      Font{Family: "Segoe UI", PointSize: 12, Bold: true},
+			MinSize:   Size{Width: 110, Height: 38},
+			OnClicked: func() { g.showPage(0) },
+		},
+		Label{
+			AssignTo: title,
+			Text:     titleText,
+			Font:     Font{Family: "Segoe UI", PointSize: 17, Bold: true},
+		},
+		HSpacer{},
+	}
+	children = append(children, trailing...)
+	return Composite{
+		AssignTo: bar,
+		Layout:   HBox{Margins: Margins{Left: 12, Top: 10, Right: 12, Bottom: 6}, Spacing: 12},
+		Children: children,
+	}
 }
 
-// settingsPageWidget is the full Settings page (scrollable).
-func (g *gui) settingsPageWidget() Widget {
-	s := g.s()
-	g.sectionComps = make([]*walk.Composite, 5)
-	i := 0
-	mk := func(title **walk.Label, titleText string, children ...Widget) Widget {
-		idx := i
-		i++
-		return Composite{
-			AssignTo: &g.sectionComps[idx],
-			Layout:   VBox{Margins: Margins{Left: 14, Top: 10, Right: 14, Bottom: 12}, Spacing: 8},
-			Children: append([]Widget{
+// settingRow is one Sona-style row: icon/symbol, then title with the
+// current value (or a short description) under it, then the row's
+// controls at the end. value may be nil only via a real label —
+// every row here shows a value/status.
+func (g *gui) settingRow(icon string, title **walk.Label, titleText string,
+	value **walk.Label, ellipsis EllipsisMode, controls ...Widget) Widget {
+	idx := g.iconIdx
+	g.iconIdx++
+	children := []Widget{
+		Label{
+			AssignTo:      &g.iconLbls[idx],
+			Text:          icon,
+			Font:          Font{Family: "Segoe UI", PointSize: 16},
+			MinSize:       Size{Width: 38},
+			TextAlignment: AlignCenter,
+		},
+		Composite{
+			StretchFactor: 1,
+			Layout:        VBox{MarginsZero: true, Spacing: 2},
+			Children: []Widget{
 				Label{
 					AssignTo: title,
 					Text:     titleText,
 					Font:     Font{Family: "Segoe UI", PointSize: 12, Bold: true},
 				},
-			}, children...),
+				Label{
+					AssignTo:     value,
+					Font:         Font{Family: "Segoe UI", PointSize: 10},
+					EllipsisMode: ellipsis,
+				},
+			},
+		},
+	}
+	children = append(children, controls...)
+	return Composite{
+		Layout:   HBox{Margins: Margins{Left: 8, Top: 8, Right: 8, Bottom: 8}, Spacing: 12},
+		Children: children,
+	}
+}
+
+// switchButton is the on/off control at a toggle row's end; its
+// text (✓ مفعّل / ○ مقفول, ✓ On / ○ Off) is set by
+// syncSettingsWidgets from the real setting.
+func switchButton(btn **walk.PushButton, onClicked func()) Widget {
+	return PushButton{
+		AssignTo:  btn,
+		MinSize:   Size{Width: 104, Height: 34},
+		Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
+		OnClicked: onClicked,
+	}
+}
+
+func choiceButtons(btns ...Widget) Widget {
+	return Composite{
+		Layout:   HBox{MarginsZero: true, Spacing: 6},
+		Children: btns,
+	}
+}
+
+// settingsPageWidget is the full Settings page: back+title bar over
+// a scrollable column of sections in the order language, appearance,
+// save folder, background/tray, updates.
+func (g *gui) settingsPageWidget() Widget {
+	s := g.s()
+	g.sectionComps = make([]*walk.Composite, 5)
+	g.iconLbls = make([]*walk.Label, 16)
+	g.iconIdx = 0
+	i := 0
+	// mk is one section: accent section title above a rounded card
+	// holding its rows (the card is what applyColors paints).
+	mk := func(title **walk.Label, titleText string, rows ...Widget) Widget {
+		idx := i
+		i++
+		return Composite{
+			Layout: VBox{MarginsZero: true, Spacing: 6},
+			Children: []Widget{
+				Label{
+					AssignTo: title,
+					Text:     titleText,
+					Font:     Font{Family: "Segoe UI", PointSize: 12, Bold: true},
+				},
+				Composite{
+					AssignTo: &g.sectionComps[idx],
+					Layout:   VBox{Margins: Margins{Left: 8, Top: 4, Right: 8, Bottom: 4}, Spacing: 2},
+					Children: rows,
+				},
+			},
 		}
 	}
 	return Composite{
@@ -58,78 +156,70 @@ func (g *gui) settingsPageWidget() Widget {
 		StretchFactor: 1,
 		Layout:        VBox{MarginsZero: true, Spacing: 0},
 		Children: []Widget{
+			g.pageBar(&g.settingsBarComp, &g.btnBackSettings,
+				&g.settingsTitleLbl, s.SettingsTitle,
+				Label{AssignTo: &g.settingsSavedLbl, Text: ""}),
 			ScrollView{
 				AssignTo:        &g.settingsScroll,
 				StretchFactor:   1,
 				HorizontalFixed: true,
-				Layout:          VBox{Margins: Margins{Left: 10, Top: 10, Right: 10, Bottom: 10}, Spacing: 10},
+				Layout:          VBox{Margins: Margins{Left: 14, Top: 6, Right: 14, Bottom: 14}, Spacing: 16},
 				Children: []Widget{
-					Label{
-						AssignTo: &g.settingsTitleLbl,
-						Text:     s.SettingsTitle,
-						Font:     Font{Family: "Segoe UI", PointSize: 16, Bold: true},
-					},
-					mk(&g.secAppearanceLbl, s.SecAppearance,
-						Composite{
-							Layout: HBox{MarginsZero: true, Spacing: 6},
-							Children: []Widget{
-								toggleRow(&g.btnThemeLight, func() { g.setTheme("light") }),
-								toggleRow(&g.btnThemeDark, func() { g.setTheme("dark") }),
-								HSpacer{},
-							},
-						}),
 					mk(&g.secLanguageLbl, s.SecLanguage,
-						Composite{
-							Layout: HBox{MarginsZero: true, Spacing: 6},
-							Children: []Widget{
-								toggleRow(&g.btnLangAR, func() { g.setLanguage("ar") }),
-								toggleRow(&g.btnLangEN, func() { g.setLanguage("en") }),
-								HSpacer{},
-							},
-						}),
+						g.settingRow("🌐", &g.rowLanguageLbl, s.RowLanguage,
+							&g.langValueLbl, EllipsisEnd,
+							choiceButtons(
+								PushButton{AssignTo: &g.btnLangAR, OnClicked: func() { g.setLanguage("ar") }},
+								PushButton{AssignTo: &g.btnLangEN, OnClicked: func() { g.setLanguage("en") }},
+							))),
+					mk(&g.secAppearanceLbl, s.SecAppearance,
+						g.settingRow("🌙", &g.rowThemeLbl, s.RowTheme,
+							&g.themeValueLbl, EllipsisEnd,
+							choiceButtons(
+								PushButton{AssignTo: &g.btnThemeLight, OnClicked: func() { g.setTheme("light") }},
+								PushButton{AssignTo: &g.btnThemeDark, OnClicked: func() { g.setTheme("dark") }},
+							))),
 					mk(&g.secSaveDirLbl, s.SecSaveDir,
-						Label{AssignTo: &g.settingsSaveLbl, EllipsisMode: EllipsisPath},
-						Composite{
-							Layout: HBox{MarginsZero: true, Spacing: 6},
-							Children: []Widget{
+						g.settingRow("📁", &g.rowSaveDirLbl, s.RowSaveDir,
+							&g.settingsSaveLbl, EllipsisPath,
+							choiceButtons(
 								PushButton{AssignTo: &g.btnChangeSave, Text: s.ChangeSaveDir, OnClicked: g.pickSaveDir},
 								PushButton{AssignTo: &g.btnResetSave, Text: s.ResetSaveDir, OnClicked: g.resetSaveDir},
 								PushButton{AssignTo: &g.btnOpenSave2, Text: s.OpenSaveDir, OnClicked: func() {
 									_ = exec.Command("explorer", g.app.saveDir).Start()
 								}},
-								HSpacer{},
-							},
-						}),
+							))),
 					mk(&g.secBackgroundLbl, s.SecBackground,
-						toggleRow(&g.btnCloseTray, func() {
-							g.settings.CloseToTray = !g.settings.CloseToTray
-							g.persistSettings()
-							g.syncSettingsWidgets()
-						}),
-						toggleRow(&g.btnMinTray, func() {
-							g.settings.MinimizeToTray = !g.settings.MinimizeToTray
-							g.persistSettings()
-							g.syncSettingsWidgets()
-						})),
+						g.settingRow("▣", &g.rowCloseTrayLbl, s.CloseToTray,
+							&g.closeTrayDescLbl, EllipsisEnd,
+							switchButton(&g.btnCloseTray, func() {
+								g.settings.CloseToTray = !g.settings.CloseToTray
+								g.persistSettings()
+								g.syncSettingsWidgets()
+							})),
+						g.settingRow("▁", &g.rowMinTrayLbl, s.MinimizeToTray,
+							&g.minTrayDescLbl, EllipsisEnd,
+							switchButton(&g.btnMinTray, func() {
+								g.settings.MinimizeToTray = !g.settings.MinimizeToTray
+								g.persistSettings()
+								g.syncSettingsWidgets()
+							}))),
 					mk(&g.secUpdatesLbl, s.SecUpdates,
-						toggleRow(&g.btnAutoUpdate, func() {
-							g.settings.AutoUpdateCheck = !g.settings.AutoUpdateCheck
-							g.persistSettings()
-							g.syncSettingsWidgets()
-						}),
-						Composite{
-							Layout: HBox{MarginsZero: true, Spacing: 6},
-							Children: []Widget{
-								PushButton{
-									AssignTo:  &g.btnCheckUpdate,
-									Text:      s.CheckUpdates,
-									Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
-									OnClicked: func() { g.checkUpdates(true) },
-								},
-								Label{AssignTo: &g.updateStatusLbl, StretchFactor: 1, EllipsisMode: EllipsisEnd},
-							},
-						}),
-					Label{AssignTo: &g.settingsSavedLbl, Text: ""},
+						g.settingRow("🔄", &g.rowAutoUpdateLbl, s.AutoUpdateCheck,
+							&g.autoUpdateDescLbl, EllipsisEnd,
+							switchButton(&g.btnAutoUpdate, func() {
+								g.settings.AutoUpdateCheck = !g.settings.AutoUpdateCheck
+								g.persistSettings()
+								g.syncSettingsWidgets()
+							})),
+						g.settingRow("🔍", &g.rowCheckUpdateLbl, s.RowCheckUpdate,
+							&g.updateStatusLbl, EllipsisEnd,
+							PushButton{
+								AssignTo:  &g.btnCheckUpdate,
+								Text:      s.CheckUpdates,
+								Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
+								OnClicked: func() { g.checkUpdates(true) },
+							})),
 					VSpacer{},
 				},
 			},
@@ -137,87 +227,89 @@ func (g *gui) settingsPageWidget() Widget {
 	}
 }
 
-// aboutPageWidget is the About page: identity, version, developer,
-// licence, repo link and the same update check.
+// aboutPageWidget is the full About page in the same style:
+// back+title bar, identity card, then icon+title+value rows for
+// version, developer, licence, repo and the update check.
 func (g *gui) aboutPageWidget() Widget {
 	s := g.s()
 	return Composite{
 		AssignTo:      &g.aboutPage,
 		Visible:       false,
 		StretchFactor: 1,
-		Layout:        VBox{Margins: Margins{Left: 10, Top: 10, Right: 10, Bottom: 10}, Spacing: 10},
+		Layout:        VBox{MarginsZero: true, Spacing: 0},
 		Children: []Widget{
+			g.pageBar(&g.aboutBarComp, &g.btnBackAbout,
+				&g.aboutTitleLbl, s.AboutTitle),
 			Composite{
-				AssignTo: &g.aboutCard,
-				Layout:   VBox{Margins: Margins{Left: 18, Top: 16, Right: 18, Bottom: 16}, Spacing: 8},
+				StretchFactor: 1,
+				Layout:        VBox{Margins: Margins{Left: 14, Top: 6, Right: 14, Bottom: 14}, Spacing: 10},
 				Children: []Widget{
 					Composite{
-						Layout: HBox{MarginsZero: true, Spacing: 14},
+						AssignTo: &g.aboutCard,
+						Layout:   VBox{Margins: Margins{Left: 14, Top: 12, Right: 14, Bottom: 8}, Spacing: 6},
 						Children: []Widget{
-							ImageView{
-								AssignTo: &g.aboutLogo,
-								MinSize:  Size{Width: 72, Height: 72},
-								MaxSize:  Size{Width: 72, Height: 72},
-								Mode:     ImageViewModeShrink,
-							},
 							Composite{
-								Layout: VBox{MarginsZero: true, Spacing: 2},
+								Layout: HBox{MarginsZero: true, Spacing: 14},
 								Children: []Widget{
-									Label{
-										Text: AppName,
-										Font: Font{Family: "Segoe UI", PointSize: 20, Bold: true},
+									ImageView{
+										AssignTo: &g.aboutLogo,
+										MinSize:  Size{Width: 72, Height: 72},
+										MaxSize:  Size{Width: 72, Height: 72},
+										Mode:     ImageViewModeShrink,
 									},
-									Label{AssignTo: &g.aboutVersionLbl},
+									Composite{
+										StretchFactor: 1,
+										Layout:        VBox{MarginsZero: true, Spacing: 4},
+										Children: []Widget{
+											Label{
+												AssignTo: &g.aboutNameLbl,
+												Text:     AppName,
+												Font:     Font{Family: "Segoe UI", PointSize: 20, Bold: true},
+											},
+											Label{AssignTo: &g.aboutDescLbl, Text: s.AboutDesc},
+										},
+									},
 								},
 							},
-							HSpacer{},
+							g.settingRow("ℹ", &g.aboutVersionTitle, s.AboutVersion,
+								&g.aboutVersionLbl, EllipsisEnd),
+							g.settingRow("👤", &g.aboutDevTitle, s.AboutDeveloper,
+								&g.aboutDevLbl, EllipsisEnd),
+							g.settingRow("📜", &g.aboutLicenseTitle, s.AboutLicenseTitle,
+								&g.aboutLicenseLbl, EllipsisEnd),
+							g.settingRow("🔗", &g.aboutRepoTitle, s.AboutRepo,
+								&g.aboutRepoLbl, EllipsisEnd,
+								PushButton{AssignTo: &g.btnOpenRepo, Text: s.OpenRepo, OnClicked: func() {
+									_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", RepoURL).Start()
+								}}),
+							g.settingRow("🔄", &g.aboutUpdateTitle, s.SecUpdates,
+								&g.updateStatusLbl2, EllipsisEnd,
+								PushButton{
+									AssignTo:  &g.btnCheckUpdate2,
+									Text:      s.CheckUpdates,
+									Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
+									OnClicked: func() { g.checkUpdates(true) },
+								}),
 						},
 					},
-					Label{AssignTo: &g.aboutTitleLbl, Text: s.AboutTitle,
-						Font: Font{Family: "Segoe UI", PointSize: 13, Bold: true}},
-					Label{AssignTo: &g.aboutDescLbl, Text: s.AboutDesc},
-					Label{AssignTo: &g.aboutDevLbl},
-					Label{AssignTo: &g.aboutLicenseLbl},
-					Label{AssignTo: &g.aboutRepoLbl, Text: s.AboutRepo},
-					Label{Text: RepoURL, Font: Font{Family: "Segoe UI", PointSize: 11, Bold: true}},
-					Composite{
-						Layout: HBox{MarginsZero: true, Spacing: 6},
-						Children: []Widget{
-							PushButton{AssignTo: &g.btnOpenRepo, Text: s.OpenRepo, OnClicked: func() {
-								_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", RepoURL).Start()
-							}},
-							PushButton{
-								AssignTo:  &g.btnCheckUpdate2,
-								Text:      s.CheckUpdates,
-								Font:      Font{Family: "Segoe UI", PointSize: 11, Bold: true},
-								OnClicked: func() { g.checkUpdates(true) },
-							},
-							HSpacer{},
-						},
-					},
-					Label{AssignTo: &g.updateStatusLbl2, EllipsisMode: EllipsisEnd},
+					VSpacer{},
 				},
 			},
-			VSpacer{},
 		},
 	}
 }
 
-// showPage switches the visible page: 0 home, 1 settings, 2 about.
+// showPage switches the visible layer: 0 home, 1 settings, 2 about.
+// Settings/About replace the whole window content — the home header
+// (with the entry buttons) and the home page hide, and the full
+// page's own back+title bar is the only way back. There is no
+// permanent nav bar.
 func (g *gui) showPage(page int) {
 	g.page = page
+	g.headerComp.SetVisible(page == 0)
 	g.homePage.SetVisible(page == 0)
 	g.settingsPage.SetVisible(page == 1)
 	g.aboutPage.SetVisible(page == 2)
-	for i, b := range []*walk.PushButton{g.navHome, g.navSettings, g.navAbout} {
-		font, _ := walk.NewFont("Segoe UI", 11, walk.FontBold)
-		if i != page {
-			font, _ = walk.NewFont("Segoe UI", 11, 0)
-		}
-		if font != nil {
-			b.SetFont(font)
-		}
-	}
 	g.mw.Invalidate()
 }
 
@@ -240,17 +332,35 @@ func checkGlyph(on bool) string {
 	return "○ "
 }
 
-// syncSettingsWidgets redraws every settings control from g.settings.
+func switchText(on bool, s uiStrings) string {
+	if on {
+		return "✓ " + s.ToggleOn
+	}
+	return "○ " + s.ToggleOff
+}
+
+// syncSettingsWidgets redraws every settings row from g.settings:
+// each row's value under its title plus its control's state.
 func (g *gui) syncSettingsWidgets() {
 	s := g.s()
-	g.btnThemeLight.SetText(checkGlyph(g.settings.Theme == "light") + s.ThemeLight)
-	g.btnThemeDark.SetText(checkGlyph(g.settings.Theme == "dark") + s.ThemeDark)
+	if g.settings.Language == "en" {
+		g.langValueLbl.SetText(s.LangEnglish)
+	} else {
+		g.langValueLbl.SetText(s.LangArabic)
+	}
 	g.btnLangAR.SetText(checkGlyph(g.settings.Language == "ar") + s.LangArabic)
 	g.btnLangEN.SetText(checkGlyph(g.settings.Language == "en") + s.LangEnglish)
-	g.settingsSaveLbl.SetText(fmt.Sprintf(s.SaveDirCurrent, g.app.saveDir))
-	g.btnCloseTray.SetText(checkGlyph(g.settings.CloseToTray) + s.CloseToTray)
-	g.btnMinTray.SetText(checkGlyph(g.settings.MinimizeToTray) + s.MinimizeToTray)
-	g.btnAutoUpdate.SetText(checkGlyph(g.settings.AutoUpdateCheck) + s.AutoUpdateCheck)
+	if g.settings.Theme == "dark" {
+		g.themeValueLbl.SetText(s.ThemeDark)
+	} else {
+		g.themeValueLbl.SetText(s.ThemeLight)
+	}
+	g.btnThemeLight.SetText(checkGlyph(g.settings.Theme == "light") + s.ThemeLight)
+	g.btnThemeDark.SetText(checkGlyph(g.settings.Theme == "dark") + s.ThemeDark)
+	g.settingsSaveLbl.SetText(g.app.saveDir)
+	g.btnCloseTray.SetText(switchText(g.settings.CloseToTray, s))
+	g.btnMinTray.SetText(switchText(g.settings.MinimizeToTray, s))
+	g.btnAutoUpdate.SetText(switchText(g.settings.AutoUpdateCheck, s))
 }
 
 func (g *gui) setTheme(theme string) {
@@ -313,9 +423,10 @@ func (g *gui) applyLanguage() {
 	_ = g.mw.SetRightToLeftReading(rtl)
 	g.titleLbl.SetText(s.Title)
 	g.setStatus(g.conns)
-	g.navHome.SetText(s.NavHome)
-	g.navSettings.SetText(s.NavSettings)
-	g.navAbout.SetText(s.NavAbout)
+	g.btnOpenSettings.SetText("⚙ " + s.OpenSettings)
+	g.btnOpenAbout.SetText("ℹ " + s.OpenAbout)
+	g.btnBackSettings.SetText(s.Back)
+	g.btnBackAbout.SetText(s.Back)
 	g.scanLbl.SetText(s.ScanQR)
 	g.hintLbl.SetText(s.HotspotHint)
 	g.histLbl.SetText(s.History)
@@ -338,26 +449,42 @@ func (g *gui) applyLanguage() {
 	} {
 		_ = w.SetRightToLeftReading(rtl)
 	}
-	// Settings page
+	// Settings page: section titles, row titles and descriptions
+	// (row values and switch states come from syncSettingsWidgets).
 	g.settingsTitleLbl.SetText(s.SettingsTitle)
-	g.secAppearanceLbl.SetText(s.SecAppearance)
 	g.secLanguageLbl.SetText(s.SecLanguage)
+	g.rowLanguageLbl.SetText(s.RowLanguage)
+	g.secAppearanceLbl.SetText(s.SecAppearance)
+	g.rowThemeLbl.SetText(s.RowTheme)
 	g.secSaveDirLbl.SetText(s.SecSaveDir)
-	g.secBackgroundLbl.SetText(s.SecBackground)
-	g.secUpdatesLbl.SetText(s.SecUpdates)
+	g.rowSaveDirLbl.SetText(s.RowSaveDir)
 	g.btnChangeSave.SetText(s.ChangeSaveDir)
 	g.btnResetSave.SetText(s.ResetSaveDir)
 	g.btnOpenSave2.SetText(s.OpenSaveDir)
+	g.secBackgroundLbl.SetText(s.SecBackground)
+	g.rowCloseTrayLbl.SetText(s.CloseToTray)
+	g.closeTrayDescLbl.SetText(s.CloseToTrayDesc)
+	g.rowMinTrayLbl.SetText(s.MinimizeToTray)
+	g.minTrayDescLbl.SetText(s.MinimizeToTrayDesc)
+	g.secUpdatesLbl.SetText(s.SecUpdates)
+	g.rowAutoUpdateLbl.SetText(s.AutoUpdateCheck)
+	g.autoUpdateDescLbl.SetText(s.AutoUpdateDesc)
+	g.rowCheckUpdateLbl.SetText(s.RowCheckUpdate)
 	g.btnCheckUpdate.SetText(s.CheckUpdates)
 	g.setUpdateStatus(fmt.Sprintf(s.UpdateIdle, Version))
 	// About page
 	g.aboutTitleLbl.SetText(s.AboutTitle)
-	g.aboutVersionLbl.SetText(fmt.Sprintf(s.AboutVersion, Version))
 	g.aboutDescLbl.SetText(s.AboutDesc)
-	g.aboutDevLbl.SetText(fmt.Sprintf(s.AboutDeveloper, DeveloperName))
+	g.aboutVersionTitle.SetText(s.AboutVersion)
+	g.aboutVersionLbl.SetText(Version)
+	g.aboutDevTitle.SetText(s.AboutDeveloper)
+	g.aboutDevLbl.SetText(DeveloperName)
+	g.aboutLicenseTitle.SetText(s.AboutLicenseTitle)
 	g.aboutLicenseLbl.SetText(fmt.Sprintf(s.AboutLicense, LicenseName))
-	g.aboutRepoLbl.SetText(s.AboutRepo)
+	g.aboutRepoTitle.SetText(s.AboutRepo)
+	g.aboutRepoLbl.SetText(RepoURL)
 	g.btnOpenRepo.SetText(s.OpenRepo)
+	g.aboutUpdateTitle.SetText(s.SecUpdates)
 	g.btnCheckUpdate2.SetText(s.CheckUpdates)
 	// Tray
 	if g.tray != nil {

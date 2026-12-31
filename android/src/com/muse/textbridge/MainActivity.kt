@@ -9,6 +9,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -58,8 +60,10 @@ import kotlin.concurrent.thread
  * + persisted read permission); a whole folder is zipped (streamed) into
  * the app cache first, then queued like any file. Downloads resume from
  * a .part file and land in Downloads/Ym_Bridge via MediaStore.
- * Language (ar/en, RTL/LTR) and theme (dark/light) live in prefs and are
- * applied by recreating the activity from the settings dialog.
+ * Language (ar/en, RTL/LTR) and theme (dark/light/system) live in prefs
+ * and are applied by recreating the activity from the full-screen
+ * settings page (a layer over the home page in this same activity, so
+ * pairing/transfers keep running; system Back returns home).
  */
 class MainActivity : Activity() {
 
@@ -120,7 +124,12 @@ class MainActivity : Activity() {
         Thread(r, "tb-meta").apply { isDaemon = true } }
     private val zipExec = Executors.newSingleThreadExecutor { r ->
         Thread(r, "tb-zip").apply { isDaemon = true } }
-    private var settingsDialog: AlertDialog? = null
+    // Full-screen layers inside this activity: home, settings, about.
+    private enum class Page { HOME, SETTINGS, ABOUT }
+    private var page = Page.HOME
+    private lateinit var homeRoot: View
+    private lateinit var settingsRoot: View
+    private lateinit var aboutRoot: View
     @Volatile private var lastNotifAt = 0L
     @Volatile private var lastNotifKey = ""
     private var notifPermissionAsked = false
@@ -133,6 +142,13 @@ class MainActivity : Activity() {
      * service when nothing is active. Progress updates are throttled.
      */
     private fun updateTransferNotification(force: Boolean = false) {
+        // Settings toggle: no persistent notification (and no foreground
+        // service keeping the process alive) when the user turned it off.
+        if (!prefs.getBoolean("transfer_notif", true)) {
+            lastNotifKey = ""
+            TransferService.hide(this, instanceId)
+            return
+        }
         val up = synchronized(uploads) {
             uploads.firstOrNull { it.state == UpState.ZIPPING || it.state == UpState.RUNNING }
         }
@@ -172,7 +188,8 @@ class MainActivity : Activity() {
 
     // ---- language / theme / palette --------------------------------------
     private var lang = "ar"
-    private var dark = true
+    private var themePref = "dark" // "dark" | "light" | "system"
+    private var dark = true // resolved from themePref (+ system uiMode)
     private lateinit var s: Strings
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -280,7 +297,18 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lang = if ((prefs.getString("lang", "ar") ?: "ar") == "en") "en" else "ar"
-        dark = (prefs.getString("theme", "dark") ?: "dark") != "light"
+        themePref = when (prefs.getString("theme", "dark")) {
+            "light" -> "light"; "system" -> "system"; else -> "dark"
+        }
+        // "system" follows the phone's night mode. uiMode is not in the
+        // manifest configChanges, so flipping the system theme recreates
+        // the activity and this resolves again.
+        dark = when (themePref) {
+            "light" -> false
+            "system" -> (resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            else -> true
+        }
         s = stringsFor(lang)
         setTheme(if (dark) R.style.Theme_YmBridge else R.style.Theme_YmBridge_Light)
         window.statusBarColor = cBg
@@ -293,6 +321,13 @@ class MainActivity : Activity() {
         window.decorView.layoutDirection =
             if (lang == "en") View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL
         buildUi()
+        // Language/theme changes recreate the activity; land back on the
+        // page the user was on instead of dumping them home.
+        showPage(when (savedInstanceState?.getString("page")) {
+            "SETTINGS" -> Page.SETTINGS
+            "ABOUT" -> Page.ABOUT
+            else -> Page.HOME
+        })
         loadCache(); loadTransfers()
         renderTransfers(); renderNotes()
         handleIntent(intent)
@@ -309,13 +344,36 @@ class MainActivity : Activity() {
         handleIntent(intent)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("page", page.name)
+    }
+
+    /** System Back walks the layers (About -> Settings -> Home) and only
+     *  leaves the app from Home. */
+    @Deprecated("classic back handling, no AndroidX on purpose")
+    override fun onBackPressed() {
+        when (page) {
+            Page.ABOUT -> showPage(Page.SETTINGS)
+            Page.SETTINGS -> showPage(Page.HOME)
+            Page.HOME -> super.onBackPressed()
+        }
+    }
+
+    private fun showPage(p: Page) {
+        page = p
+        homeRoot.visibility = if (p == Page.HOME) View.VISIBLE else View.GONE
+        settingsRoot.visibility = if (p == Page.SETTINGS) View.VISIBLE else View.GONE
+        aboutRoot.visibility = if (p == Page.ABOUT) View.VISIBLE else View.GONE
+    }
+
     private fun buildUi() {
-        val root = ScrollView(this).apply { setBackgroundColor(cBg) }
+        val home = ScrollView(this).apply { setBackgroundColor(cBg) }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(18), dp(16), dp(28))
         }
-        root.addView(col)
+        home.addView(col)
 
         val headerIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher)
@@ -328,7 +386,7 @@ class MainActivity : Activity() {
         val settingsBtn = btn("⚙️", cCardAlt, 18f).apply {
             contentDescription = s.settings
             setPadding(dp(13), dp(8), dp(13), dp(8))
-            setOnClickListener { showSettings() }
+            setOnClickListener { showPage(Page.SETTINGS) }
         }
         col.addView(rowOf(headerIcon, tagline, settingsBtn,
             weights = floatArrayOf(0f, 1f, 0f)))
@@ -444,66 +502,249 @@ class MainActivity : Activity() {
         })
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(listBox)
-        setContentView(root)
+
+        // Home + full-screen Settings/About layers in one activity: the
+        // home page (composer, transfers, pairing) stays alive under
+        // them, and Back walks back instead of leaving the app.
+        homeRoot = home
+        settingsRoot = buildSettingsPage()
+        aboutRoot = buildAboutPage()
+        val frame = FrameLayout(this).apply { setBackgroundColor(cBg) }
+        val full = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        frame.addView(homeRoot, full)
+        frame.addView(settingsRoot, full)
+        frame.addView(aboutRoot, full)
+        setContentView(frame)
     }
 
-    /** Language + theme picker; applying either recreates the activity. */
-    private fun showSettings() {
-        val box = LinearLayout(this).apply {
+    // ---- Settings / About full pages (Sona-style) ------------------------
+    // Each is a full-screen layer over Home in this same activity:
+    // back-arrow header, organised sections, and every row is
+    // icon + title + current value (tap to pick) or a Switch.
+    // Changes save to prefs immediately; language/theme recreate the
+    // activity and land back on the same page (see onSaveInstanceState).
+
+    /** Scroll page with a back-arrow + big title header. Starts hidden;
+     *  [showPage] reveals the active layer. */
+    private fun pageScaffold(title: String, onBack: () -> Unit):
+            Pair<ScrollView, LinearLayout> {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(cBg); visibility = View.GONE
+        }
+        val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(8))
+            setPadding(dp(16), dp(18), dp(16), dp(28))
         }
-        fun section(title: String) {
-            box.addView(label(title, 15f, bold = true)
-                .apply { setPadding(0, dp(14), 0, dp(6)) })
+        scroll.addView(col)
+        val backBtn = btn(if (lang == "en") "←" else "→", cCardAlt, 20f).apply {
+            contentDescription = s.back
+            setPadding(dp(15), dp(5), dp(15), dp(5))
+            setOnClickListener { onBack() }
         }
-        fun option(text: String, selected: Boolean, action: () -> Unit) {
-            box.addView(btn((if (selected) "✓ " else "") + text,
-                if (selected) cAccent else cCardAlt, 15f).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
-                setOnClickListener { action() }
+        col.addView(rowOf(backBtn, label(title, 22f, bold = true),
+            weights = floatArrayOf(0f, 1f)))
+        return scroll to col
+    }
+
+    /** Section label + rounded card that rows go into. */
+    private fun sectionCard(col: LinearLayout, title: String?): LinearLayout {
+        if (title != null) {
+            col.addView(label(title, 14f, cAccent, bold = true).apply {
+                setPadding(dp(4), dp(20), dp(4), dp(2))
             })
         }
-        box.addView(label(s.settings, 18f, bold = true))
-        section(s.language)
-        option("العربية", lang == "ar") { applySetting("lang", "ar", lang) }
-        option("English", lang == "en") { applySetting("lang", "en", lang) }
-        section(s.theme)
-        option(s.themeDark, dark) { applySetting("theme", "dark", if (dark) "dark" else "light") }
-        option(s.themeLight, !dark) { applySetting("theme", "light", if (dark) "dark" else "light") }
-        section(s.updates)
-        val autoCheck = prefs.getBoolean("auto_update", true)
-        option(s.autoUpdateCheck, autoCheck) {
-            prefs.edit().putBoolean("auto_update", !autoCheck).apply()
-            settingsDialog?.dismiss(); showSettings()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(cCard, 18, cStroke)
+            outlineProvider = ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
         }
-        box.addView(btn(s.checkUpdates, cCardAlt, 15f).apply {
+        col.addView(card)
+        return card
+    }
+
+    /** Adds a row to a section card, with a hairline divider between rows. */
+    private fun addRow(card: LinearLayout, row: View) {
+        if (card.childCount > 0) {
+            card.addView(View(this).apply {
+                setBackgroundColor(cStroke)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+                ).apply { marginStart = dp(66); marginEnd = dp(14) }
+            })
+        }
+        card.addView(row)
+    }
+
+    /** One settings row: icon chip + title + value/subtitle + trailing. */
+    private fun settingRow(icon: String, title: String, subtitle: String,
+                           trailing: View?, onClick: (() -> Unit)?): LinearLayout {
+        val chip = label(icon, 19f).apply {
+            gravity = Gravity.CENTER
+            background = rounded(cCardAlt, 14)
+            // rowOf overwrites layoutParams, so size via minimums.
+            minWidth = dp(42); minHeight = dp(42)
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label(title, 16f))
+            if (subtitle.isNotEmpty()) {
+                addView(label(subtitle, 13f, cMuted).apply {
+                    setPadding(0, dp(2), 0, 0); setLineSpacing(0f, 1.15f)
+                })
+            }
+        }
+        val views = mutableListOf<View>(chip, texts)
+        val weights = mutableListOf(0f, 1f)
+        if (trailing != null) { views.add(trailing); weights.add(0f) }
+        return rowOf(*views.toTypedArray(),
+            weights = weights.toFloatArray()).apply {
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
-            setOnClickListener { checkUpdates(manual = true) }
-        })
-        section(s.about)
-        box.addView(label("Ym_Bridge — ${s.versionLabel} ${UpdateCheck.VERSION}", 15f, bold = true))
-        box.addView(label(s.aboutDesc, 13f, cMuted).apply {
-            setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.2f) })
-        box.addView(label(s.developer, 13f, cMuted).apply { setPadding(0, dp(6), 0, 0) })
-        box.addView(btn(s.openRepo, cCardAlt, 14f).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
-            setOnClickListener {
-                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.REPO_URL))) }
-                catch (_: Exception) {}
+                ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (onClick != null) {
+                isClickable = true
+                val ta = obtainStyledAttributes(
+                    intArrayOf(android.R.attr.selectableItemBackground))
+                foreground = ta.getDrawable(0); ta.recycle()
+                setOnClickListener { onClick() }
+            }
+        }
+    }
+
+    /** Row showing the current value; tapping it acts (picker / open). */
+    private fun valueRow(icon: String, title: String, value: String,
+                         onClick: () -> Unit): LinearLayout =
+        settingRow(icon, title, value,
+            label(if (lang == "en") "›" else "‹", 22f, cMuted), onClick)
+
+    /** Row with a Switch; tapping anywhere on the row flips it too. */
+    private fun switchRow(icon: String, title: String, subtitle: String,
+                          checked: Boolean,
+                          onChange: (Boolean) -> Unit): LinearLayout {
+        val sw = Switch(this).apply {
+            isChecked = checked
+            showText = false
+            thumbTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(Color.WHITE, cMuted))
+            trackTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(cAccent, cStroke))
+            setOnCheckedChangeListener { _, on -> onChange(on) }
+        }
+        return settingRow(icon, title, subtitle, sw) { sw.isChecked = !sw.isChecked }
+    }
+
+    /** Single-choice picker for a value row (language / theme). */
+    private fun picker(title: String, options: List<String>, selected: Int,
+                       onPick: (Int) -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(options.toTypedArray(), selected) { dialog, which ->
+                dialog.dismiss()
+                onPick(which)
+            }
+            .setNegativeButton(s.cancel, null)
+            .show()
+    }
+
+    private fun buildSettingsPage(): View {
+        val (scroll, col) = pageScaffold(s.settingsTitle) { showPage(Page.HOME) }
+
+        var card = sectionCard(col, s.language)
+        addRow(card, valueRow("🌐", s.appLanguage,
+            if (lang == "ar") "العربية" else "English") {
+            picker(s.language, listOf("العربية", "English"),
+                if (lang == "ar") 0 else 1) { i ->
+                applySetting("lang", if (i == 0) "ar" else "en", lang)
             }
         })
-        val scroll = ScrollView(this).apply { addView(box) }
-        settingsDialog = AlertDialog.Builder(this)
-            .setView(scroll)
-            .setNegativeButton(s.close, null)
-            .show()
+
+        card = sectionCard(col, s.theme)
+        val themeValue = when (themePref) {
+            "light" -> s.themeLightName
+            "system" -> s.themeSystem
+            else -> s.themeDarkName
+        }
+        addRow(card, valueRow("🌙", s.theme, themeValue) {
+            picker(s.theme,
+                listOf(s.themeDarkName, s.themeLightName, s.themeSystem),
+                when (themePref) { "light" -> 1; "system" -> 2; else -> 0 }) { i ->
+                applySetting("theme", listOf("dark", "light", "system")[i], themePref)
+            }
+        })
+
+        card = sectionCard(col, s.updates)
+        addRow(card, switchRow("🔄", s.autoUpdateCheck, s.autoUpdateDesc,
+            prefs.getBoolean("auto_update", true)) { on ->
+            prefs.edit().putBoolean("auto_update", on).apply()
+        })
+        addRow(card, valueRow("⬇️", s.checkUpdatesTitle,
+            s.currentVersion(UpdateCheck.VERSION)) {
+            checkUpdates(manual = true)
+        })
+
+        card = sectionCard(col, s.backgroundSection)
+        addRow(card, switchRow("🔔", s.transferNotif, s.transferNotifDesc,
+            prefs.getBoolean("transfer_notif", true)) { on ->
+            prefs.edit().putBoolean("transfer_notif", on).apply()
+            // Apply right away: hide a running transfer's notification,
+            // or bring it back if one is running.
+            updateTransferNotification(force = true)
+        })
+
+        card = sectionCard(col, s.about)
+        addRow(card, valueRow("ℹ️", s.aboutApp(UpdateCheck.VERSION), s.developer) {
+            showPage(Page.ABOUT)
+        })
+        return scroll
+    }
+
+    private fun buildAboutPage(): View {
+        val (scroll, col) = pageScaffold(s.about) { showPage(Page.SETTINGS) }
+
+        val hero = card().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), dp(24), dp(20), dp(20))
+        }
+        hero.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(cCardAlt, 18, cStroke)
+            contentDescription = "Ym_Bridge"
+            layoutParams = LinearLayout.LayoutParams(dp(76), dp(76))
+        }.also { roundClip(it, 18) })
+        hero.addView(label("Ym_Bridge", 23f, bold = true)
+            .apply { setPadding(0, dp(14), 0, 0) })
+        hero.addView(label(s.currentVersion(UpdateCheck.VERSION), 14f, cMuted)
+            .apply { setPadding(0, dp(4), 0, 0) })
+        hero.addView(label(s.aboutDesc, 14f, cMuted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.25f)
+        })
+        col.addView(hero)
+
+        val card = sectionCard(col, null)
+        addRow(card, settingRow("👨‍💻", s.developerTitle, "Youssef Malak", null, null))
+        addRow(card, settingRow("📄", s.licenseTitle, "MIT", null, null))
+        addRow(card, valueRow("🐙", "GitHub",
+            UpdateCheck.REPO_URL.removePrefix("https://github.com/")) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.REPO_URL)))
+            } catch (_: Exception) {}
+        })
+        addRow(card, valueRow("🔄", s.checkUpdatesTitle,
+            s.currentVersion(UpdateCheck.VERSION)) {
+            checkUpdates(manual = true)
+        })
+        return scroll
     }
 
     /**
@@ -581,12 +822,12 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Language/theme change: save, then recreate so direction, texts
+     *  and palette all flip together. onSaveInstanceState keeps the
+     *  user on the settings/about page they were on. */
     private fun applySetting(key: String, value: String, current: String) {
-        if (current == value) {
-            settingsDialog?.dismiss(); return
-        }
+        if (current == value) return
         prefs.edit().putString(key, value).commit()
-        settingsDialog?.dismiss()
         recreate()
     }
 

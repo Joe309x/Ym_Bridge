@@ -543,13 +543,13 @@ class MainActivity : Activity() {
         toast(s.checkingUpdates)
         thread(name = "tb-update-dl") {
             try {
-                val tmp = File(cacheDir, "ym-bridge-update.apk")
+                val tmp = File(cacheDir, "Ym_Bridge-update.apk")
                 UpdateCheck.download(info, tmp)
                 // Publish into Downloads so the installer can read it
                 // without a FileProvider, then open it for install.
                 val uri: Uri = if (Build.VERSION.SDK_INT >= 29) {
                     val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, "ym-bridge-${info.version}.apk")
+                        put(MediaStore.Downloads.DISPLAY_NAME, "Ym_Bridge-${info.version}.apk")
                         put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
                         put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ym_Bridge")
                     }
@@ -562,7 +562,7 @@ class MainActivity : Activity() {
                 } else {
                     val dir = File(Environment.getExternalStoragePublicDirectory(
                         Environment.DIRECTORY_DOWNLOADS), "Ym_Bridge").apply { mkdirs() }
-                    val dest = File(dir, "ym-bridge-${info.version}.apk")
+                    val dest = File(dir, "Ym_Bridge-${info.version}.apk")
                     tmp.copyTo(dest, overwrite = true)
                     Uri.fromFile(dest)
                 }

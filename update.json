@@ -1,14 +1,14 @@
 {
   "_comment": "Ym_Bridge update manifest, fetched from https://raw.githubusercontent.com/Joe309x/Ym_Bridge/main/update.json . Windows: 'files' lists ONLY changed data/UI files (partial update, SHA-256 verified, .bak rollback); 'exe' is the compressed new exe for Go-code changes. Android: android_apk_url + android_apk_sha256 (whole ~1 MB APK, verified before install). User data lives in %AppData%\\Ym_Bridge and is never touched by updates.",
-  "version": "2.4.0",
-  "notes": "إصدار 2.4.0: شاشة ترحيب أول تشغيل بتشرح الربط في 3 خطوات في الويندوز والأندرويد (وتتفتح تاني من حول)، وYm_Bridge بيظهر في قائمة مشاركة أندرويد — شارك صورة أو فيديو أو ملف أو نص من أي برنامج وهيتبعت للاب على طول، ولو مش مربوط المشاركة بتتحفظ وتتبعت أول ما تربط.",
+  "version": "2.4.1",
+  "notes": "إصدار 2.4.1: إصلاح تحديث الأندرويد — سماح التثبيت بيُطلب بشرح واضح والتثبيت بيكمل لوحده، وأي فشل بيظهر برسالة عربية بالسبب والخطوة اللي تعملها بدل الصمت، مع سجل تشخيص قابل للمشاركة.",
   "files": [],
   "exe": {
-    "url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.4.0/Ym_Bridge-windows.zip",
-    "sha256": "ecd96615450298648ce3fab92d6a4bdb8408c0173d9e7bd8e7273d55bedb97ab",
-    "size": 4300753,
+    "url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.4.1/Ym_Bridge-windows.zip",
+    "sha256": "e7d5121f055d06824ca87c8692bf1b611a0c4dafe74f648f1126c8d96dafdebc",
+    "size": 4300764,
     "format": "zip"
   },
-  "android_apk_url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.4.0/Ym_Bridge.apk",
-  "android_apk_sha256": "a0cc15a139a9c366328d7e2d5050bedb7052fab2766231707088daea8c005d7e"
+  "android_apk_url": "https://github.com/Joe309x/Ym_Bridge/releases/download/v2.4.1/Ym_Bridge.apk",
+  "android_apk_sha256": "33863c862eaa221fcb247d476fbcabba2f92543c15007634f62bf32c9014cf2a"
 }

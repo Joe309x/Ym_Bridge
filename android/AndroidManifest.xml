@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Self-update: install the downloaded Ym_Bridge APK. The user
+         still has to allow installs from this app in system settings;
+         MainActivity explains that step before opening it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Only for saving downloads on Android 8/9; 10+ uses MediaStore. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"/>
@@ -49,6 +53,12 @@
                 <data android:mimeType="*/*"/>
             </intent-filter>
         </activity>
+        <!-- PackageInstaller result for self-updates (never silent). -->
+        <receiver android:name=".UpdateInstallReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.muse.textbridge.UPDATE_INSTALL_RESULT"/>
+            </intent-filter>
+        </receiver>
         <service android:name=".TransferService" android:exported="false"
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false"/>

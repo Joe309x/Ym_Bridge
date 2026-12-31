@@ -4,7 +4,7 @@ package main
 // update checker and update.json all read these values; bump Version
 // here (and in update.json) for every release.
 const (
-	Version           = "2.4.0"
+	Version           = "2.4.1"
 	AppName           = "Ym_Bridge"
 	DeveloperName     = "Youssef Malak"
 	LicenseName       = "MIT"

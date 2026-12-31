@@ -125,7 +125,25 @@ class Strings(
     val welcomeStep3: String,
     val welcomeStart: String,
     val welcomeAgain: String,
-    val shareWaitingPair: String
+    val shareWaitingPair: String,
+    // Update install flow: every failure explains itself + next step.
+    val updateDownloading: (String) -> String,
+    val updateInstallPermissionTitle: String,
+    val updateInstallPermissionBody: String,
+    val updateOpenSettings: String,
+    val updateInstallReady: String,
+    val updateFailedTitle: String,
+    val updateErrNetwork: String,
+    val updateErrChecksum: String,
+    val updateErrStorage: String,
+    val updateErrPermission: String,
+    val updateErrRejected: String,
+    val updateErrSignature: String,
+    val updateErrCorrupt: String,
+    val updateErrGeneric: (String) -> String,
+    val updateShareLog: String,
+    val updateOpenDownloadsPage: String,
+    val updateRetryInstall: String
 )
 
 fun stringsFor(lang: String): Strings = if (lang == "en") EN else AR
@@ -248,7 +266,24 @@ private val AR = Strings(
     welcomeStep3 = "3️⃣ ابعت نص أو ملف، أو شارك أي حاجة من برنامج تاني على Ym_Bridge.",
     welcomeStart = "ابدأ الربط 🚀",
     welcomeAgain = "شرح الربط من الأول",
-    shareWaitingPair = "المشاركة محفوظة — اربط اللاب الأول وهتتبعت لوحدها 📤"
+    shareWaitingPair = "المشاركة محفوظة — اربط اللاب الأول وهتتبعت لوحدها 📤",
+    updateDownloading = { v -> "بينزّل تحديث $v… ⬇️" },
+    updateInstallPermissionTitle = "محتاج سماح بالتثبيت",
+    updateInstallPermissionBody = "التحديث نزل وجاهز ✅\n\nعشان Ym_Bridge يقدر يثبّت تحديثه بنفسه، أندرويد بيطلب سماح مرة واحدة: في الصفحة اللي هتفتح فعّل «السماح بتثبيت التطبيقات» لـ Ym_Bridge، وبعدين ارجع هنا والتثبيت هيكمل لوحده.\n\nبياناتك والربط مش هيتأثروا.",
+    updateOpenSettings = "افتح صفحة السماح ⚙️",
+    updateInstallReady = "التحديث نزل ✅ افتح شاشة التثبيت ودوّس تثبيت",
+    updateFailedTitle = "التحديث ما كملش ❌",
+    updateErrNetwork = "مشكلة نت أثناء تنزيل التحديث. اتأكد من النت وحاول تاني من الإعدادات ← فحص التحديثات.",
+    updateErrChecksum = "الملف اللي نزل مش سليم (بصمته مش مطابقة)، فما ثبّتوش حمايةً ليك. حاول التنزيل تاني على نت ثابت.",
+    updateErrStorage = "مفيش مساحة كفاية على الموبايل للتحديث. فضّي مساحة بسيطة وحاول تاني.",
+    updateErrPermission = "لسه مش مسموح لـ Ym_Bridge يثبّت التحديث. دوّس «حاول التثبيت تاني» وفعّل السماح في صفحة الإعدادات، وبعدين ارجع.",
+    updateErrRejected = "التثبيت اتلغى أو النظام رفضه. دوّس «حاول التثبيت تاني» ووافق على شاشة التثبيت، أو نزّل النسخة يدوياً من صفحة التحميل وثبّتها فوق نسختك.",
+    updateErrSignature = "النسخة اللي نزلت موقعة بمفتاح مختلف عن نسختك الحالية، فالنظام رفض يثبّتها فوقها. نزّل النسخة الرسمية من صفحة التحميل؛ ولو استمرت المشكلة، احذف النسخة القديمة الأول (ده هيمسح بيانات البرنامج والربط) وبعدين ثبّت الجديدة.",
+    updateErrCorrupt = "ملف التحديث اللي نزل تالف أو مش نسخة Ym_Bridge صحيحة، فما ثبّتوش. حاول التنزيل تاني من الإعدادات ← فحص التحديثات.",
+    updateErrGeneric = { detail -> "حصلت مشكلة غير متوقعة أثناء التحديث ($detail). حاول تاني، ولو اتكررت شارك سجل التشخيص." },
+    updateShareLog = "مشاركة سجل التشخيص 📋",
+    updateOpenDownloadsPage = "صفحة التحميل اليدوي ⬇️",
+    updateRetryInstall = "حاول التثبيت تاني 🔄"
 )
 
 private val EN = Strings(
@@ -369,5 +404,22 @@ private val EN = Strings(
     welcomeStep3 = "3️⃣ Send a text or file, or share anything from another app to Ym_Bridge.",
     welcomeStart = "Start pairing 🚀",
     welcomeAgain = "How pairing works",
-    shareWaitingPair = "Share saved — pair the laptop first and it will send by itself 📤"
+    shareWaitingPair = "Share saved — pair the laptop first and it will send by itself 📤",
+    updateDownloading = { v -> "Downloading update $v… ⬇️" },
+    updateInstallPermissionTitle = "Install permission needed",
+    updateInstallPermissionBody = "The update is downloaded and ready ✅\n\nFor Ym_Bridge to install its own update, Android needs a one-time allowance: on the page that opens, turn on “Allow installing apps” for Ym_Bridge, then come back here and the install will continue by itself.\n\nYour data and pairing are not affected.",
+    updateOpenSettings = "Open permission page ⚙️",
+    updateInstallReady = "Update downloaded ✅ confirm on the install screen",
+    updateFailedTitle = "Update didn't finish ❌",
+    updateErrNetwork = "Network problem while downloading the update. Check your connection and try again from Settings → Check for updates.",
+    updateErrChecksum = "The downloaded file is not intact (checksum mismatch), so it was not installed, for your safety. Try downloading again on a stable connection.",
+    updateErrStorage = "Not enough free space on the phone for the update. Free a little space and try again.",
+    updateErrPermission = "Ym_Bridge is still not allowed to install the update. Tap “Try installing again”, allow it on the settings page, then come back.",
+    updateErrRejected = "The install was cancelled or refused by the system. Tap “Try installing again” and confirm, or download manually from the download page and install over your current version.",
+    updateErrSignature = "The downloaded version is signed with a different key than your current one, so the system refused to install it over it. Download the official version from the download page; if it persists, uninstall the old version first (this deletes app data and pairing), then install the new one.",
+    updateErrCorrupt = "The downloaded update file is damaged or not a valid Ym_Bridge build, so it was not installed. Try downloading again from Settings → Check for updates.",
+    updateErrGeneric = { detail -> "An unexpected problem happened during the update ($detail). Try again, and share the diagnostic log if it repeats." },
+    updateShareLog = "Share diagnostic log 📋",
+    updateOpenDownloadsPage = "Manual download page ⬇️",
+    updateRetryInstall = "Try installing again 🔄"
 )

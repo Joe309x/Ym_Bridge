@@ -3,11 +3,13 @@ package com.muse.textbridge
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -26,6 +28,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.Settings
 import android.provider.OpenableColumns
 import android.text.Editable
 import android.text.TextUtils
@@ -135,6 +138,10 @@ class MainActivity : Activity() {
     @Volatile private var lastNotifKey = ""
     private var notifPermissionAsked = false
     private val instanceId = UUID.randomUUID().toString()
+    // Downloaded update waiting for install permission / retry.
+    private var pendingUpdateFile: File? = null
+    private var pendingUpdateVersion = ""
+    private var installInFlight = false
 
     /**
      * Keeps the foreground-service notification in sync with whatever
@@ -344,6 +351,28 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        UpdateInstallReceiver.listener = { status, message, intent ->
+            runOnUiThread { onInstallResult(status, message, intent) }
+        }
+        // A result may have landed while this activity was recreated
+        // (system install screen, theme flip): surface it once.
+        val at = prefs.getLong("update_install_at", 0L)
+        if (at > 0 && at != prefs.getLong("update_install_seen", 0L)) {
+            prefs.edit().putLong("update_install_seen", at).apply()
+            val status = prefs.getInt("update_install_status", -999)
+            if (status != PackageInstaller.STATUS_PENDING_USER_ACTION)
+                onInstallResult(status,
+                    prefs.getString("update_install_message", "") ?: "", null)
+        }
+    }
+
+    override fun onDestroy() {
+        UpdateInstallReceiver.listener = null
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -808,8 +837,9 @@ class MainActivity : Activity() {
     private fun checkUpdates(manual: Boolean) {
         if (manual) toast(s.checkingUpdates)
         thread(name = "tb-update") {
-            val info = try { UpdateCheck.fetch() } catch (_: Exception) {
-                if (manual) runOnUiThread { toast(s.updateCheckFailed) }
+            val info = try { UpdateCheck.fetch() } catch (e: Exception) {
+                logUpdate("check", e)
+                if (manual) runOnUiThread { showUpdateError(updateErrorText(e), retryInstall = false) }
                 return@thread
             }
             if (info == null) {
@@ -831,46 +861,246 @@ class MainActivity : Activity() {
     }
 
     private fun downloadUpdate(info: UpdateCheck.Info) {
-        toast(s.checkingUpdates)
+        toast(s.updateDownloading(info.version))
         thread(name = "tb-update-dl") {
             try {
-                val tmp = File(cacheDir, "Ym_Bridge-update.apk")
+                val tmp = File(cacheDir, "Ym_Bridge-${info.version}.apk")
                 UpdateCheck.download(info, tmp)
-                // Publish into Downloads so the installer can read it
-                // without a FileProvider, then open it for install.
-                val uri: Uri = if (Build.VERSION.SDK_INT >= 29) {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, "Ym_Bridge-${info.version}.apk")
-                        put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
-                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ym_Bridge")
-                    }
-                    val u = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: throw IllegalStateException("mediastore")
-                    contentResolver.openOutputStream(u)?.use { out ->
-                        tmp.inputStream().use { it.copyTo(out) }
-                    } ?: throw IllegalStateException("mediastore")
-                    u
-                } else {
-                    val dir = File(Environment.getExternalStoragePublicDirectory(
-                        Environment.DIRECTORY_DOWNLOADS), "Ym_Bridge").apply { mkdirs() }
-                    val dest = File(dir, "Ym_Bridge-${info.version}.apk")
-                    tmp.copyTo(dest, overwrite = true)
-                    Uri.fromFile(dest)
-                }
+                logUpdate("download-ok", null,
+                    "version=${info.version} size=${tmp.length()}")
                 runOnUiThread {
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                Intent.FLAG_ACTIVITY_NEW_TASK)
-                        })
-                    } catch (_: Exception) { toast(s.updateCheckFailed) }
+                    pendingUpdateFile = tmp
+                    pendingUpdateVersion = info.version
+                    requestInstall()
                 }
-            } catch (_: Exception) {
-                runOnUiThread { toast(s.updateCheckFailed) }
+            } catch (e: Exception) {
+                logUpdate("download", e)
+                runOnUiThread { showUpdateError(updateErrorText(e), retryInstall = false) }
             }
         }
     }
+
+    /**
+     * Install the downloaded APK, explaining every step. Order:
+     * validate the package (ours, newer, same signing key) -> make sure
+     * Android allows this app to install (explain + settings page +
+     * resume on return) -> PackageInstaller session whose result comes
+     * back through UpdateInstallReceiver. No silent failure anywhere.
+     */
+    private fun requestInstall() {
+        val apk = pendingUpdateFile
+        if (apk == null || !apk.exists()) {
+            showUpdateError(s.updateErrCorrupt, retryInstall = false); return
+        }
+        validateUpdateApk(apk)?.let { problem ->
+            logUpdate("validate", null, problem)
+            showUpdateError(problem, retryInstall = false); return
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            logUpdate("permission", null, "canRequestPackageInstalls=false")
+            AlertDialog.Builder(this)
+                .setTitle(s.updateInstallPermissionTitle)
+                .setMessage(s.updateInstallPermissionBody)
+                .setPositiveButton(s.updateOpenSettings) { _, _ ->
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")),
+                            REQ_INSTALL_PERMISSION)
+                    } catch (e: Exception) {
+                        logUpdate("permission-settings", e)
+                        showUpdateError(s.updateErrPermission, retryInstall = true)
+                    }
+                }
+                .setNegativeButton(s.cancel, null)
+                .show()
+            return
+        }
+        installViaPackageInstaller(apk)
+    }
+
+    /** Returns a user-facing problem, or null when the APK is installable. */
+    private fun validateUpdateApk(apk: File): String? {
+        val flags = if (Build.VERSION.SDK_INT >= 28)
+            PackageManager.GET_SIGNING_CERTIFICATES else 0
+        @Suppress("DEPRECATION")
+        val archive = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+            ?: return s.updateErrCorrupt
+        if (archive.packageName != packageName) return s.updateErrCorrupt
+        @Suppress("DEPRECATION")
+        val newCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode
+            else archive.versionCode.toLong()
+        @Suppress("DEPRECATION")
+        val curCode = try {
+            val cur = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= 28) cur.longVersionCode
+            else cur.versionCode.toLong()
+        } catch (_: Exception) { 0L }
+        if (newCode <= curCode) return s.updateErrCorrupt
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                val cur = packageManager.getPackageInfo(packageName, flags)
+                fun digests(info: android.content.pm.PackageInfo): Set<String> =
+                    (info.signingInfo?.apkContentsSigners ?: emptyArray())
+                        .map { java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(it.toByteArray())
+                            .joinToString("") { b -> "%02x".format(b) } }
+                        .toSet()
+                val a = digests(archive); val b = digests(cur)
+                if (a.isNotEmpty() && b.isNotEmpty() && a.intersect(b).isEmpty())
+                    return s.updateErrSignature
+            } catch (e: Exception) { logUpdate("signature-check", e) }
+        }
+        return null
+    }
+
+    private fun installViaPackageInstaller(apk: File) {
+        if (installInFlight) return
+        installInFlight = true
+        toast(s.updateInstallReady)
+        thread(name = "tb-update-install") {
+            try {
+                val installer = packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(
+                    PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(packageName)
+                    setSize(apk.length())
+                }
+                val sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    apk.inputStream().use { input ->
+                        session.openWrite("Ym_Bridge.apk", 0, apk.length()).use { out ->
+                            input.copyTo(out); session.fsync(out)
+                        }
+                    }
+                    val intent = Intent(this, UpdateInstallReceiver::class.java)
+                        .setAction(UpdateInstallReceiver.ACTION)
+                    val pending = PendingIntent.getBroadcast(
+                        this, sessionId, intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or
+                            if (Build.VERSION.SDK_INT >= 31)
+                                PendingIntent.FLAG_MUTABLE else 0)
+                    session.commit(pending.intentSender)
+                }
+                logUpdate("install-committed", null,
+                    "version=$pendingUpdateVersion")
+            } catch (e: Exception) {
+                installInFlight = false
+                logUpdate("install", e)
+                runOnUiThread {
+                    showUpdateError(
+                        if (e is java.io.IOException) s.updateErrStorage
+                        else s.updateErrGeneric(e.javaClass.simpleName),
+                        retryInstall = true)
+                }
+            }
+        }
+    }
+
+    /** PackageInstaller result: confirm, success, or an explained failure. */
+    private fun onInstallResult(status: Int, message: String, intent: Intent?) {
+        logUpdate("install-result", null, "status=$status message=$message")
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirm = intent?.let {
+                    @Suppress("DEPRECATION")
+                    it.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                }
+                if (confirm != null) {
+                    try { startActivity(confirm) } catch (e: Exception) {
+                        installInFlight = false
+                        logUpdate("install-confirm", e)
+                        showUpdateError(s.updateErrRejected, retryInstall = true)
+                    }
+                } else {
+                    installInFlight = false
+                    showUpdateError(s.updateErrRejected, retryInstall = true)
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> {
+                installInFlight = false
+                pendingUpdateFile = null
+                toast(s.upToDate)
+            }
+            else -> {
+                installInFlight = false
+                val text = when (status) {
+                    PackageInstaller.STATUS_FAILURE_ABORTED -> s.updateErrRejected
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> s.updateErrPermission
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> s.updateErrSignature
+                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> s.updateErrCorrupt
+                    PackageInstaller.STATUS_FAILURE_INVALID -> s.updateErrCorrupt
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> s.updateErrStorage
+                    else -> s.updateErrGeneric(
+                        if (message.isNotEmpty()) message else "status $status")
+                }
+                showUpdateError(text, retryInstall = true)
+            }
+        }
+    }
+
+    private fun updateErrorText(e: Exception): String = when (e) {
+        is UpdateCheck.UpdateException -> when (e.kind) {
+            UpdateCheck.Kind.NETWORK, UpdateCheck.Kind.HTTP -> s.updateErrNetwork
+            UpdateCheck.Kind.CHECKSUM -> s.updateErrChecksum
+            UpdateCheck.Kind.STORAGE -> s.updateErrStorage
+            UpdateCheck.Kind.MANIFEST -> s.updateErrGeneric(e.message ?: "manifest")
+        }
+        else -> s.updateErrGeneric(e.javaClass.simpleName)
+    }
+
+    /** Error dialog: cause + next step + shareable diagnostic log. */
+    private fun showUpdateError(text: String, retryInstall: Boolean) {
+        if (isFinishing || isDestroyed) { toast(text); return }
+        val b = AlertDialog.Builder(this)
+            .setTitle(s.updateFailedTitle)
+            .setMessage(text)
+            .setNegativeButton(s.close, null)
+            .setNeutralButton(s.updateShareLog) { _, _ -> shareUpdateLog() }
+        if (retryInstall && pendingUpdateFile != null)
+            b.setPositiveButton(s.updateRetryInstall) { _, _ -> requestInstall() }
+        else
+            b.setPositiveButton(s.updateOpenDownloadsPage) { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW,
+                        Uri.parse(UpdateCheck.REPO_URL + "/releases/latest")))
+                } catch (_: Exception) { toast(UpdateCheck.REPO_URL) }
+            }
+        b.show()
+    }
+
+    /** Append-only diagnostic log in app-private storage; shareable. */
+    private fun logUpdate(stage: String, e: Throwable?, detail: String = "") {
+        try {
+            val f = File(filesDir, "update-diagnostics.log")
+            if (f.exists() && f.length() > 64 * 1024) f.writeText("")
+            val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                .format(Date())
+            f.appendText("$ts stage=$stage app=${UpdateCheck.VERSION} " +
+                "android=${Build.VERSION.SDK_INT} " +
+                (if (detail.isNotEmpty()) "$detail " else "") +
+                (e?.let { "error=${it.javaClass.name}: ${it.message}" } ?: "") + "\n")
+        } catch (_: Exception) {}
+    }
+
+    private fun shareUpdateLog() {
+        val log = try {
+            File(filesDir, "update-diagnostics.log").readText()
+        } catch (_: Exception) { "" }
+        val body = "Ym_Bridge ${UpdateCheck.VERSION} update diagnostics\n" +
+            "Android SDK ${Build.VERSION.SDK_INT}, ${Build.MANUFACTURER} ${Build.MODEL}\n\n" +
+            if (log.isNotEmpty()) log else "(empty log)"
+        try {
+            startActivity(Intent.createChooser(
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Ym_Bridge update diagnostics")
+                    putExtra(Intent.EXTRA_TEXT, body)
+                }, s.updateShareLog))
+        } catch (_: Exception) { toast(s.updateShareLog) }
+    }
+
 
     /** Language/theme change: save, then recreate so direction, texts
      *  and palette all flip together. onSaveInstanceState keeps the
@@ -1010,6 +1240,16 @@ class MainActivity : Activity() {
                     zipFolder(treeUri)
                 }
             }
+            REQ_INSTALL_PERMISSION -> {
+                // Back from the "allow installs" settings page: continue
+                // the install if allowed now, else explain + offer retry.
+                if (Build.VERSION.SDK_INT < 26 ||
+                    packageManager.canRequestPackageInstalls()) requestInstall()
+                else {
+                    logUpdate("permission", null, "still not allowed after settings")
+                    showUpdateError(s.updateErrPermission, retryInstall = true)
+                }
+            }
             REQ_PICK -> {
                 if (resultCode != RESULT_OK || data == null) return
                 val uris = mutableListOf<Uri>()
@@ -1033,6 +1273,7 @@ class MainActivity : Activity() {
         private const val REQ_STORAGE = 44
         private const val REQ_FOLDER = 45
         private const val REQ_NOTIF = 46
+        private const val REQ_INSTALL_PERMISSION = 47
     }
 
     // ---- connection --------------------------------------------------------

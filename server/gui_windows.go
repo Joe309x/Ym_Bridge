@@ -9,9 +9,9 @@ package main
 // — deliberately no separate settings icon/dialog. The home page is
 // the simple fixed arrangement joe approved: header, QR beside
 // history/preview, one history-button row, composer, progress, save
-// folder. Closing/minimising hides to the system tray (both
-// switchable in Settings) so the server and any running transfer
-// keep going; Exit in the tray menu quits for real. The QR code
+// folder. Closing the window quits the whole program (server and
+// tray included) by default; hiding to the system tray on
+// close/minimise is an opt-in in Settings. The QR code
 // refreshes itself whenever the laptop's network addresses change.
 
 import (
@@ -508,10 +508,10 @@ func (g *gui) roundAll() {
 	roundCorners(g.aboutLogo, 14)
 }
 
-// setupTray puts the icon in the system tray and turns window-close
-// into hide-to-tray, so the HTTP/WebSocket server and any running
-// upload/download/zip keep working with the window gone. The only
-// real quit is Exit in the tray menu (or killing the process).
+// setupTray puts the icon in the system tray. Window-close quits
+// everything by default; only if the user opted into CloseToTray in
+// Settings does close hide here instead, keeping the server and any
+// running transfer going. Exit in the tray menu always quits.
 func (g *gui) setupTray(icon *walk.Icon) {
 	ni, err := walk.NewNotifyIcon(g.mw)
 	if err != nil {

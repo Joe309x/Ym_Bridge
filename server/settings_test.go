@@ -28,8 +28,8 @@ func TestSettingsDefaultsAndRoundTrip(t *testing.T) {
 	if got.CloseToTray || got.AutoUpdateCheck {
 		t.Error("explicit false settings were lost")
 	}
-	if !got.MinimizeToTray {
-		t.Error("untouched true setting was lost")
+	if got.MinimizeToTray {
+		t.Error("minimize-to-tray should default off (close/minimise stay visible)")
 	}
 }
 
@@ -81,5 +81,26 @@ func TestStringsTablesComplete(t *testing.T) {
 	}
 	if stringsFor("whatever").NavSettings != "الإعدادات" {
 		t.Error("unknown language should fall back to Arabic")
+	}
+}
+
+func TestSettingsOldFileCloseQuitsAll(t *testing.T) {
+	dir := t.TempDir()
+	// Old-style file with tray hiding on and no marker: forced off once.
+	if err := os.WriteFile(settingsPath(dir),
+		[]byte(`{"closeToTray":true,"minimizeToTray":true}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	got := loadSettings(dir)
+	if got.CloseToTray || got.MinimizeToTray {
+		t.Errorf("old settings should migrate to close-quits-all: %+v", got)
+	}
+	// After the user opts back in and saves, the choice sticks.
+	got.CloseToTray = true
+	if err := got.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if again := loadSettings(dir); !again.CloseToTray {
+		t.Error("explicit opt-in to tray hiding was lost")
 	}
 }

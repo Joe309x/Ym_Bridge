@@ -12,9 +12,11 @@ package main
 //	MinimizeToTray  minimise hides to tray-> SizeChanged handler
 //	AutoUpdateCheck check update.json     -> update.go, on startup
 //
-// A missing/corrupt file yields the defaults (the pre-settings
-// behaviour: light, Arabic, Downloads/Ym_Bridge, tray on), so an old
-// install upgrades without any visible change.
+// A missing/corrupt file yields the defaults (light, Arabic,
+// Downloads/Ym_Bridge). Closing the window quits the whole program
+// (server + tray) by default — joe's rule, so nobody is left with a
+// hidden background copy they cannot find. Hide-to-tray stays
+// available as an opt-in in Settings.
 
 import (
 	"encoding/json"
@@ -29,15 +31,19 @@ type Settings struct {
 	CloseToTray     bool   `json:"closeToTray"`
 	MinimizeToTray  bool   `json:"minimizeToTray"`
 	AutoUpdateCheck bool   `json:"autoUpdateCheck"`
+	// CloseDefaultsV2 marks settings saved after the close-quits-all
+	// default change; older files get tray-hiding forced off once.
+	CloseDefaultsV2 bool `json:"closeDefaultsV2,omitempty"`
 }
 
 func defaultSettings() Settings {
 	return Settings{
 		Theme:           "light",
 		Language:        "ar",
-		CloseToTray:     true,
-		MinimizeToTray:  true,
+		CloseToTray:     false,
+		MinimizeToTray:  false,
 		AutoUpdateCheck: true,
+		CloseDefaultsV2: true,
 	}
 }
 
@@ -61,8 +67,17 @@ func (s *Settings) normalize() {
 // default while explicit false values in the file are honoured.
 func loadSettings(dir string) Settings {
 	s := defaultSettings()
+	s.CloseDefaultsV2 = false // only the file can prove it is new-style
 	if data, err := os.ReadFile(settingsPath(dir)); err == nil {
 		_ = json.Unmarshal(data, &s) // corrupt file -> keep defaults
+	}
+	if !s.CloseDefaultsV2 {
+		// Pre-2.3.0 settings (or none): closing must quit everything
+		// until the user opts into tray-hiding in Settings, which
+		// saves the marker.
+		s.CloseToTray = false
+		s.MinimizeToTray = false
+		s.CloseDefaultsV2 = true
 	}
 	s.normalize()
 	return s

@@ -125,11 +125,12 @@ class MainActivity : Activity() {
     private val zipExec = Executors.newSingleThreadExecutor { r ->
         Thread(r, "tb-zip").apply { isDaemon = true } }
     // Full-screen layers inside this activity: home, settings, about.
-    private enum class Page { HOME, SETTINGS, ABOUT }
+    private enum class Page { HOME, SETTINGS, ABOUT, WELCOME }
     private var page = Page.HOME
     private lateinit var homeRoot: View
     private lateinit var settingsRoot: View
     private lateinit var aboutRoot: View
+    private lateinit var welcomeRoot: View
     @Volatile private var lastNotifAt = 0L
     @Volatile private var lastNotifKey = ""
     private var notifPermissionAsked = false
@@ -326,7 +327,8 @@ class MainActivity : Activity() {
         showPage(when (savedInstanceState?.getString("page")) {
             "SETTINGS" -> Page.SETTINGS
             "ABOUT" -> Page.ABOUT
-            else -> Page.HOME
+            "WELCOME" -> Page.WELCOME
+            else -> if (prefs.getBoolean("welcome_seen", false)) Page.HOME else Page.WELCOME
         })
         loadCache(); loadTransfers()
         renderTransfers(); renderNotes()
@@ -355,6 +357,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when (page) {
             Page.ABOUT -> showPage(Page.SETTINGS)
+            Page.WELCOME -> dismissWelcome()
             Page.SETTINGS -> showPage(Page.HOME)
             Page.HOME -> super.onBackPressed()
         }
@@ -365,6 +368,7 @@ class MainActivity : Activity() {
         homeRoot.visibility = if (p == Page.HOME) View.VISIBLE else View.GONE
         settingsRoot.visibility = if (p == Page.SETTINGS) View.VISIBLE else View.GONE
         aboutRoot.visibility = if (p == Page.ABOUT) View.VISIBLE else View.GONE
+        welcomeRoot.visibility = if (p == Page.WELCOME) View.VISIBLE else View.GONE
     }
 
     private fun buildUi() {
@@ -509,12 +513,14 @@ class MainActivity : Activity() {
         homeRoot = home
         settingsRoot = buildSettingsPage()
         aboutRoot = buildAboutPage()
+        welcomeRoot = buildWelcomePage()
         val frame = FrameLayout(this).apply { setBackgroundColor(cBg) }
         val full = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         frame.addView(homeRoot, full)
         frame.addView(settingsRoot, full)
         frame.addView(aboutRoot, full)
+        frame.addView(welcomeRoot, full)
         setContentView(frame)
     }
 
@@ -740,9 +746,53 @@ class MainActivity : Activity() {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.REPO_URL)))
             } catch (_: Exception) {}
         })
+        addRow(card, valueRow("👋", s.welcomeAgain, s.welcomeIntro) {
+            showPage(Page.WELCOME)
+        })
         addRow(card, valueRow("🔄", s.checkUpdatesTitle,
             s.currentVersion(UpdateCheck.VERSION)) {
             checkUpdates(manual = true)
+        })
+        return scroll
+    }
+
+    private fun dismissWelcome() {
+        prefs.edit().putBoolean("welcome_seen", true).apply()
+        showPage(Page.HOME)
+    }
+
+    /** First-run pairing guide: full-screen layer, shown once, and
+     *  reopenable from About. Three steps, then straight to pairing. */
+    private fun buildWelcomePage(): View {
+        val (scroll, col) = pageScaffold(s.welcomeTitle) { dismissWelcome() }
+        val hero = card().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), dp(24), dp(20), dp(20))
+        }
+        hero.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(cCardAlt, 18, cStroke)
+            contentDescription = "Ym_Bridge"
+            layoutParams = LinearLayout.LayoutParams(dp(76), dp(76))
+        }.also { roundClip(it, 18) })
+        hero.addView(label(s.welcomeIntro, 15f, cMuted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, 0); setLineSpacing(0f, 1.3f)
+        })
+        col.addView(hero)
+        val steps = sectionCard(col, null)
+        for (step in listOf(s.welcomeStep1, s.welcomeStep2, s.welcomeStep3)) {
+            addRow(steps, label(step, 16f).apply {
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                setLineSpacing(0f, 1.3f)
+            })
+        }
+        col.addView(btn(s.welcomeStart, cAccent, 17f).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(22) }
+            setOnClickListener { dismissWelcome() }
         })
         return scroll
     }
@@ -877,7 +927,11 @@ class MainActivity : Activity() {
             }
         }
         if (files.isNotEmpty() && !connected) {
-            toast(s.filesWaiting)
+            // Share is queued and persisted; land on Home (the pairing
+            // screen) so pairing is the obvious next step, and the
+            // upload kicks off by itself once connected.
+            showPage(Page.HOME)
+            toast(s.shareWaitingPair)
         }
     }
 

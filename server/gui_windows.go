@@ -115,7 +115,7 @@ type gui struct {
 	// second layer over home: entry buttons live in the home
 	// header, each page has its own back button + title bar.
 	settings          Settings
-	page              int // 0 home, 1 settings, 2 about
+	page              int // 0 home, 1 settings, 2 about, 3 welcome
 	updating          bool
 	btnOpenSettings   *walk.PushButton
 	btnOpenAbout      *walk.PushButton
@@ -179,6 +179,19 @@ type gui struct {
 	aboutUpdateTitle  *walk.Label
 	btnCheckUpdate2   *walk.PushButton
 	updateStatusLbl2  *walk.Label // value of the about update row
+	welcomePage       *walk.Composite
+	welcomeBarComp    *walk.Composite
+	btnBackWelcome    *walk.PushButton
+	welcomeCard       *walk.Composite
+	welcomeTitleLbl   *walk.Label
+	welcomeIntroLbl   *walk.Label
+	welcomeStep1Lbl   *walk.Label
+	welcomeStep2Lbl   *walk.Label
+	welcomeStep3Lbl   *walk.Label
+	btnWelcomeStart   *walk.PushButton
+	aboutWelcomeTitle *walk.Label
+	aboutWelcomeLbl   *walk.Label
+	btnOpenWelcome    *walk.PushButton
 
 	// System tray: closing the window only hides it here.
 	tray          *walk.NotifyIcon
@@ -419,6 +432,7 @@ func runApp(app *App) {
 			},
 			g.settingsPageWidget(),
 			g.aboutPageWidget(),
+			g.welcomePageWidget(),
 		},
 	}.Create()
 	if err != nil {
@@ -453,7 +467,11 @@ func runApp(app *App) {
 		g.mw.Synchronize(g.showFromTray)
 	})
 	g.applyLanguage() // fills Settings/About/tray texts in the saved language
-	g.showPage(0)
+	if g.settings.WelcomeSeen {
+		g.showPage(0)
+	} else {
+		g.showPage(3) // first-run pairing guide, once
+	}
 	if g.settings.AutoUpdateCheck {
 		g.checkUpdates(false) // silent when offline / up to date
 	}
@@ -523,7 +541,7 @@ func (g *gui) roundAll() {
 		g.btnCopy, g.btnPin, g.btnOpen, g.btnOpenDir,
 		g.btnDelete, g.btnClear, g.btnSend, g.btnAttach, g.btnFolder,
 		g.btnOpenSave, g.btnOpenSettings, g.btnOpenAbout,
-		g.btnBackSettings, g.btnBackAbout,
+		g.btnBackSettings, g.btnBackAbout, g.btnBackWelcome, g.btnWelcomeStart, g.btnOpenWelcome,
 		g.btnThemeLight, g.btnThemeDark, g.btnLangAR, g.btnLangEN,
 		g.btnChangeSave, g.btnResetSave, g.btnOpenSave2,
 		g.btnCloseTray, g.btnMinTray, g.btnAutoUpdate,
@@ -636,8 +654,8 @@ func (g *gui) applyColors() {
 	}
 	g.headerComp.SetBackground(header)
 	for _, c := range []*walk.Composite{
-		g.homePage, g.settingsPage, g.aboutPage,
-		g.settingsBarComp, g.aboutBarComp,
+		g.homePage, g.settingsPage, g.aboutPage, g.welcomePage,
+		g.settingsBarComp, g.aboutBarComp, g.welcomeBarComp,
 	} {
 		if c != nil {
 			c.SetBackground(bg)
@@ -650,6 +668,9 @@ func (g *gui) applyColors() {
 		if c != nil {
 			c.SetBackground(surface)
 		}
+	}
+	if g.welcomeCard != nil {
+		g.welcomeCard.SetBackground(surface)
 	}
 	if g.aboutCard != nil {
 		g.aboutCard.SetBackground(surface)

@@ -35,6 +35,9 @@ type Settings struct {
 	// CloseDefaultsV2 marks settings saved after the close-quits-all
 	// default change; older files get tray-hiding forced off once.
 	CloseDefaultsV2 bool `json:"closeDefaultsV2,omitempty"`
+	// WelcomeSeen hides the first-run pairing guide after it is
+	// dismissed once; it stays reopenable from About.
+	WelcomeSeen bool `json:"welcomeSeen,omitempty"`
 }
 
 func defaultSettings() Settings {

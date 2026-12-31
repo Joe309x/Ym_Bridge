@@ -117,7 +117,15 @@ class Strings(
     val transferNotifDesc: String,
     val aboutApp: (String) -> String,
     val developerTitle: String,
-    val licenseTitle: String
+    val licenseTitle: String,
+    val welcomeTitle: String,
+    val welcomeIntro: String,
+    val welcomeStep1: String,
+    val welcomeStep2: String,
+    val welcomeStep3: String,
+    val welcomeStart: String,
+    val welcomeAgain: String,
+    val shareWaitingPair: String
 )
 
 fun stringsFor(lang: String): Strings = if (lang == "en") EN else AR
@@ -232,7 +240,15 @@ private val AR = Strings(
     transferNotifDesc = "إشعار ثابت أثناء نقل الملفات بيخلي النقل يكمل وانت بره البرنامج. لو قفلته، النقل ممكن يقف لو النظام قفل البرنامج في الخلفية",
     aboutApp = { v -> "Ym_Bridge — الإصدار $v" },
     developerTitle = "المطوّر",
-    licenseTitle = "الرخصة"
+    licenseTitle = "الرخصة",
+    welcomeTitle = "أهلاً بيك في Ym_Bridge 👋",
+    welcomeIntro = "اربط موبايلك باللاب في 3 خطوات، وبعدها ابعت نصوص وملفات بأي حجم من غير نت.",
+    welcomeStep1 = "1️⃣ افتح Ym_Bridge على اللاب وخلي الموبايل واللاب على نفس الهوت سبوت أو الواي فاي.",
+    welcomeStep2 = "2️⃣ دوس «مسح QR» هنا وامسح الكود اللي ظاهر على اللاب.",
+    welcomeStep3 = "3️⃣ ابعت نص أو ملف، أو شارك أي حاجة من برنامج تاني على Ym_Bridge.",
+    welcomeStart = "ابدأ الربط 🚀",
+    welcomeAgain = "شرح الربط من الأول",
+    shareWaitingPair = "المشاركة محفوظة — اربط اللاب الأول وهتتبعت لوحدها 📤"
 )
 
 private val EN = Strings(
@@ -345,5 +361,13 @@ private val EN = Strings(
     transferNotifDesc = "A persistent notification while files transfer keeps the transfer going when you leave the app. If you turn it off, a transfer may stop if the system closes the app in the background",
     aboutApp = { v -> "Ym_Bridge — version $v" },
     developerTitle = "Developer",
-    licenseTitle = "License"
+    licenseTitle = "License",
+    welcomeTitle = "Welcome to Ym_Bridge 👋",
+    welcomeIntro = "Pair your phone with your laptop in 3 steps, then send texts and files of any size with no internet.",
+    welcomeStep1 = "1️⃣ Open Ym_Bridge on the laptop and put phone and laptop on the same hotspot or Wi-Fi.",
+    welcomeStep2 = "2️⃣ Tap “Scan QR” here and scan the code shown on the laptop.",
+    welcomeStep3 = "3️⃣ Send a text or file, or share anything from another app to Ym_Bridge.",
+    welcomeStart = "Start pairing 🚀",
+    welcomeAgain = "How pairing works",
+    shareWaitingPair = "Share saved — pair the laptop first and it will send by itself 📤"
 )

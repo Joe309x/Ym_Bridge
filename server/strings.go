@@ -107,6 +107,13 @@ type uiStrings struct {
 	OpenRepo           string
 	SettingsSaved      string
 	TransferActiveWarn string
+	WelcomeTitle       string
+	WelcomeIntro       string
+	WelcomeStep1       string
+	WelcomeStep2       string
+	WelcomeStep3       string
+	WelcomeStart       string
+	WelcomeAgain       string
 }
 
 var stringsAR = uiStrings{
@@ -208,6 +215,13 @@ var stringsAR = uiStrings{
 	OpenRepo:           "فتح رابط المشروع",
 	SettingsSaved:      "اتحفظ ✓",
 	TransferActiveWarn: "\n\n⚠️ فيه نقل شغال دلوقتي — التحديث هيعيد تشغيل البرنامج والنقل هيقف ويكمل بعدين بالاستئناف.",
+	WelcomeTitle:       "أهلاً بيك في Ym_Bridge 👋",
+	WelcomeIntro:       "اربط موبايلك باللاب في 3 خطوات، وبعدها ابعت نصوص وملفات بأي حجم من غير نت.",
+	WelcomeStep1:       "1️⃣ خلي الموبايل واللاب على نفس الهوت سبوت أو الواي فاي، وسيب البرنامج مفتوح هنا على اللاب.",
+	WelcomeStep2:       "2️⃣ افتح Ym_Bridge على الموبايل ودوس «مسح QR» وامسح الكود اللي هيظهر في الصفحة الرئيسية.",
+	WelcomeStep3:       "3️⃣ ابعت نص أو ملف من أي جهاز، أو شارك أي حاجة من برنامج تاني على Ym_Bridge في الموبايل.",
+	WelcomeStart:       "ابدأ الربط 🚀",
+	WelcomeAgain:       "شرح الربط من الأول",
 }
 
 var stringsEN = uiStrings{
@@ -309,6 +323,13 @@ var stringsEN = uiStrings{
 	OpenRepo:           "Open project page",
 	SettingsSaved:      "Saved ✓",
 	TransferActiveWarn: "\n\n⚠️ A transfer is running — updating restarts the app; the transfer will stop and can resume afterwards.",
+	WelcomeTitle:       "Welcome to Ym_Bridge 👋",
+	WelcomeIntro:       "Pair your phone with this laptop in 3 steps, then send texts and files of any size with no internet.",
+	WelcomeStep1:       "1️⃣ Put the phone and laptop on the same hotspot or Wi-Fi, and keep Ym_Bridge open here on the laptop.",
+	WelcomeStep2:       "2️⃣ Open Ym_Bridge on the phone, tap “Scan QR”, and scan the code on the home page.",
+	WelcomeStep3:       "3️⃣ Send a text or file from either device, or share anything from another app to Ym_Bridge on the phone.",
+	WelcomeStart:       "Start pairing 🚀",
+	WelcomeAgain:       "How pairing works",
 }
 
 // stringsFor returns the string table for a settings language value.

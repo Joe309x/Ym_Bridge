@@ -22,7 +22,7 @@ cd "$APP"
 rm -rf build && mkdir -p build/gen build/classes build/out
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml --java build/gen \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 9 --version-name 2.3.2 build/res.zip
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 10 --version-name 2.4.0 build/res.zip
 "$KOTLINC" -classpath "$AJ:$ZXING" -d build/classes $(find src -name "*.kt") $(find build/gen -name "*.java")
 "$JDK/bin/javac" -classpath "$AJ" -d build/classes $(find build/gen -name "*.java")
 "$BT/d8" --lib "$AJ" --min-api 26 --output build/out $(find build/classes -name "*.class") "$STDLIB" "$ZXING"

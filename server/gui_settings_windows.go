@@ -126,7 +126,7 @@ func choiceButtons(btns ...Widget) Widget {
 func (g *gui) settingsPageWidget() Widget {
 	s := g.s()
 	g.sectionComps = make([]*walk.Composite, 5)
-	g.iconLbls = make([]*walk.Label, 16)
+	g.iconLbls = make([]*walk.Label, 20)
 	g.iconIdx = 0
 	i := 0
 	// mk is one section: accent section title above a rounded card
@@ -282,7 +282,10 @@ func (g *gui) aboutPageWidget() Widget {
 								PushButton{AssignTo: &g.btnOpenRepo, Text: s.OpenRepo, OnClicked: func() {
 									_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", RepoURL).Start()
 								}}),
-							g.settingRow("🔄", &g.aboutUpdateTitle, s.SecUpdates,
+							g.settingRow("👋", &g.aboutWelcomeTitle, s.WelcomeAgain,
+							&g.aboutWelcomeLbl, EllipsisEnd,
+							PushButton{AssignTo: &g.btnOpenWelcome, Text: s.WelcomeStart, OnClicked: func() { g.showPage(3) }}),
+						g.settingRow("🔄", &g.aboutUpdateTitle, s.SecUpdates,
 								&g.updateStatusLbl2, EllipsisEnd,
 								PushButton{
 									AssignTo:  &g.btnCheckUpdate2,
@@ -299,17 +302,85 @@ func (g *gui) aboutPageWidget() Widget {
 	}
 }
 
-// showPage switches the visible layer: 0 home, 1 settings, 2 about.
+// welcomePageWidget is the first-run pairing guide: a full page in
+// the same second layer, three steps, one start button. Shown once
+// (Settings.WelcomeSeen), reopenable from About.
+func (g *gui) welcomePageWidget() Widget {
+	s := g.s()
+	step := func(lbl **walk.Label, text string) Widget {
+		return Label{
+			AssignTo: lbl, Text: text,
+			Font: Font{Family: "Segoe UI", PointSize: 13},
+		}
+	}
+	return Composite{
+		AssignTo:      &g.welcomePage,
+		Visible:       false,
+		StretchFactor: 1,
+		Layout:        VBox{MarginsZero: true, Spacing: 0},
+		Children: []Widget{
+			g.pageBar(&g.welcomeBarComp, &g.btnBackWelcome,
+				&g.welcomeTitleLbl, s.WelcomeTitle),
+			Composite{
+				StretchFactor: 1,
+				Layout:        VBox{Margins: Margins{Left: 14, Top: 6, Right: 14, Bottom: 14}, Spacing: 14},
+				Children: []Widget{
+					Composite{
+						AssignTo: &g.welcomeCard,
+						Layout:   VBox{Margins: Margins{Left: 18, Top: 16, Right: 18, Bottom: 16}, Spacing: 14},
+						Children: []Widget{
+							Label{
+								AssignTo: &g.welcomeIntroLbl, Text: s.WelcomeIntro,
+								Font: Font{Family: "Segoe UI", PointSize: 14, Bold: true},
+							},
+							step(&g.welcomeStep1Lbl, s.WelcomeStep1),
+							step(&g.welcomeStep2Lbl, s.WelcomeStep2),
+							step(&g.welcomeStep3Lbl, s.WelcomeStep3),
+						},
+					},
+					PushButton{
+						AssignTo:  &g.btnWelcomeStart,
+						Text:      s.WelcomeStart,
+						Font:      Font{Family: "Segoe UI", PointSize: 14, Bold: true},
+						MinSize:   Size{Height: 48},
+						OnClicked: g.dismissWelcome,
+					},
+					VSpacer{},
+				},
+			},
+		},
+	}
+}
+
+// dismissWelcome marks the guide seen and lands on Home, where the
+// QR code for pairing is.
+func (g *gui) dismissWelcome() {
+	if !g.settings.WelcomeSeen {
+		g.settings.WelcomeSeen = true
+		g.persistSettings()
+	}
+	g.showPage(0)
+}
+
+// showPage switches the visible layer: 0 home, 1 settings, 2 about,
+// 3 welcome.
 // Settings/About replace the whole window content — the home header
 // (with the entry buttons) and the home page hide, and the full
 // page's own back+title bar is the only way back. There is no
 // permanent nav bar.
 func (g *gui) showPage(page int) {
+	if g.page == 3 && page == 0 && !g.settings.WelcomeSeen {
+		g.settings.WelcomeSeen = true
+		g.persistSettings()
+	}
 	g.page = page
 	g.headerComp.SetVisible(page == 0)
 	g.homePage.SetVisible(page == 0)
 	g.settingsPage.SetVisible(page == 1)
 	g.aboutPage.SetVisible(page == 2)
+	if g.welcomePage != nil {
+		g.welcomePage.SetVisible(page == 3)
+	}
 	g.mw.Invalidate()
 }
 
@@ -427,6 +498,18 @@ func (g *gui) applyLanguage() {
 	g.btnOpenAbout.SetText("ℹ " + s.OpenAbout)
 	g.btnBackSettings.SetText(s.Back)
 	g.btnBackAbout.SetText(s.Back)
+	if g.btnBackWelcome != nil {
+		g.btnBackWelcome.SetText(s.Back)
+	}
+	g.welcomeTitleLbl.SetText(s.WelcomeTitle)
+	g.welcomeIntroLbl.SetText(s.WelcomeIntro)
+	g.welcomeStep1Lbl.SetText(s.WelcomeStep1)
+	g.welcomeStep2Lbl.SetText(s.WelcomeStep2)
+	g.welcomeStep3Lbl.SetText(s.WelcomeStep3)
+	g.btnWelcomeStart.SetText(s.WelcomeStart)
+	g.aboutWelcomeTitle.SetText(s.WelcomeAgain)
+	g.aboutWelcomeLbl.SetText(s.WelcomeIntro)
+	g.btnOpenWelcome.SetText(s.WelcomeStart)
 	g.scanLbl.SetText(s.ScanQR)
 	g.hintLbl.SetText(s.HotspotHint)
 	g.histLbl.SetText(s.History)

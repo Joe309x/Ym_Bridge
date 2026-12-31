@@ -393,7 +393,7 @@ func runApp(app *App) {
 		},
 	}.Create()
 	if err != nil {
-		fatalStart("Ym_Bridge ما قدرش يفتح النافذة.\nاقفل البرنامج من علبة النظام وحاول تاني.")
+		fatalStart("Ym_Bridge ما قدرش يفتح النافذة.\nاقفل البرنامج وحاول تاني.")
 		return
 	}
 
@@ -554,7 +554,15 @@ func (g *gui) setupTray(icon *walk.Icon) {
 	})
 	g.mw.Closing().Attach(func(canceled *bool, _ walk.CloseReason) {
 		if g.exiting || !g.settings.CloseToTray {
-			return // real quit
+			// Real quit: remove the tray icon now so no ghost icon
+			// is left behind; mw.Run returns, main returns, and the
+			// process (server included) ends with it.
+			if g.tray != nil {
+				_ = g.tray.SetVisible(false)
+				_ = g.tray.Dispose()
+				g.tray = nil
+			}
+			return
 		}
 		*canceled = true
 		g.hideToTray()

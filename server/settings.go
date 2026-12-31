@@ -1,7 +1,8 @@
 package main
 
-// Persistent Windows-GUI settings, stored as settings.json beside the
-// executable (same folder as notes.json / pairing-code.txt). Every
+// Persistent Windows-GUI settings, stored as settings.json in the
+// per-user data folder (%AppData%\Ym_Bridge on Windows, see
+// datadir.go) — never beside the exe. Every
 // field here is wired to real behaviour in gui_windows.go /
 // gui_settings_windows.go — nothing is decorative:
 //

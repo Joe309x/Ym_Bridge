@@ -476,7 +476,7 @@ type App struct {
 	store    *Store
 	files    *FileStore
 	code     string
-	dir      string // beside the executable (notes.json, pairing-code.txt)
+	dir      string // per-user data folder (see datadir.go), never beside the exe
 	saveDir  string // where received files land
 	settings Settings
 }
@@ -519,8 +519,10 @@ func (a *App) newMux() *http.ServeMux {
 	return mux
 }
 
-// exeDir is the folder state files live in: beside the executable,
-// except under `go run`/tests where it is the working directory.
+// exeDir is the folder containing the executable. State files do
+// NOT live here any more (see datadir.go); it is only used to find
+// legacy state to migrate and as the update target folder. Under
+// `go run`/tests it is the working directory.
 func exeDir() string {
 	exe, _ := os.Executable()
 	dir := filepath.Dir(exe)
@@ -549,7 +551,8 @@ func main() {
 		return // the running Ym_Bridge window was asked to show itself
 	}
 	defer releaseInstance()
-	dir := exeDir()
+	dir := dataDir()
+	migrateLegacyState(dir) // move pre-2.3.1 state off the Desktop/exe folder
 	code := loadOrCreateCode(dir)
 	store := &Store{path: filepath.Join(dir, "notes.json")}
 	store.load()

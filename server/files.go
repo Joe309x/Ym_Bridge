@@ -80,29 +80,30 @@ type FileStore struct {
 }
 
 // resolveSaveDir picks ~/Downloads/Ym_Bridge, falling back to a
-// Ym_Bridge folder beside the executable when Downloads is unusable.
+// Received folder inside the data folder when Downloads is unusable
+// (never beside the exe / on the Desktop).
 // (Files received by older builds stay in Downloads/TextBridge; the
 // transfer registry keeps their absolute paths, so they still open
 // and download fine.)
-func resolveSaveDir(exeDir string) string {
+func resolveSaveDir(dataDir string) string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		dir := filepath.Join(home, "Downloads", "Ym_Bridge")
 		if os.MkdirAll(dir, 0755) == nil {
 			return dir
 		}
 	}
-	dir := filepath.Join(exeDir, "Ym_Bridge")
+	dir := filepath.Join(dataDir, "Received")
 	_ = os.MkdirAll(dir, 0755)
 	return dir
 }
 
-func newFileStore(exeDir, saveDir, code string, hub *Hub) *FileStore {
+func newFileStore(dataDir, saveDir, code string, hub *Hub) *FileStore {
 	fs := &FileStore{
 		hub:      hub,
 		code:     code,
 		saveDir:  saveDir,
 		partsDir: filepath.Join(saveDir, ".parts"),
-		regPath:  filepath.Join(exeDir, "transfers.json"),
+		regPath:  filepath.Join(dataDir, "transfers.json"),
 		records:  map[string]FileRecord{},
 		locks:    map[string]*sync.Mutex{},
 	}

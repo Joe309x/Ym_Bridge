@@ -17,7 +17,7 @@ import java.security.MessageDigest
  * silent for the automatic check.
  */
 object UpdateCheck {
-    const val VERSION = "2.3.0"
+    const val VERSION = "2.3.1"
     const val REPO_URL = "https://github.com/Joe309x/Ym_Bridge"
     private const val MANIFEST_URL =
         "https://raw.githubusercontent.com/Joe309x/Ym_Bridge/main/update.json"

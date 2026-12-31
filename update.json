@@ -1,0 +1,6 @@
+{
+  "_comment": "Ym_Bridge update manifest, fetched from https://raw.githubusercontent.com/Joe309x/Ym_Bridge/main/update.json . To publish an update: bump \"version\" (must match Version in server/version.go), write \"notes\", list ONLY changed data/UI/translation files in \"files\" (path relative to the exe folder, https url, sha256 hex, size in bytes), and/or set \"exe\" to a compressed new exe for Go-code changes: {\"url\": \"https://.../Ym_Bridge-windows.zip\", \"sha256\": \"<hex of the zip>\", \"size\": 1234567, \"format\": \"zip\"} where format is zip (one .exe inside), gzip, or omitted for a raw exe. The app verifies SHA-256 before replacing anything, keeps .bak backups, and rolls back on failure.",
+  "files": [],
+  "notes": "إصدار 2.3.0: صفحة إعدادات كاملة داخل النافذة (المظهر فاتح/داكن، اللغة عربي/إنجليزي، مجلد الحفظ، التشغيل في الخلفية/علبة النظام، فحص التحديثات)، صفحة «حول»، وتحديث خفيف بينزّل الملفات المتغيرة بس مع تحقق SHA-256 ونسخة احتياطية .bak ورجوع عند الفشل.",
+  "version": "2.3.0"
+}

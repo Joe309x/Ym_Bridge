@@ -1,0 +1,30 @@
+# Binaries / build artifacts
+*.exe
+*.apk
+*.aab
+*.dex
+*.class
+*.part
+server/textbridge-linux
+server/Ym_Bridge-linux
+android/build/
+android/libs/
+__pycache__/
+
+# Signing keys — never publish
+*.jks
+*.keystore
+android/textbridge.jks
+
+# Personal runtime data — never publish
+server/notes.json
+server/pairing-code.txt
+server/transfers.json
+notes.json
+pairing-code.txt
+transfers.json
+
+# Backups / temp
+*.bak
+*.tmp
+*.orig
